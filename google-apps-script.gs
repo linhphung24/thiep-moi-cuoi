@@ -9,8 +9,12 @@
  * ở thanh trên cùng → bấm ▶ Chạy → cấp quyền Google Drive.
  */
 
-// ⚠️ ĐỔI mật khẩu này — dùng để đăng nhập trang admin.html
+// ⚠️ ĐỔI tài khoản + mật khẩu đăng nhập trang admin.html — chỉ sửa trong Apps Script,
+// KHÔNG ghi mật khẩu thật vào file này trong code đưa lên GitHub/Vercel.
+const ADMIN_USER = 'doi-ten-dang-nhap';
 const ADMIN_KEY = 'doi-mat-khau-nay';
+const auth_ = o => String(o.user || '') === ADMIN_USER && String(o.key || '') === ADMIN_KEY;
+const DENY = 'Sai tài khoản hoặc mật khẩu';
 
 const TZ = 'Asia/Ho_Chi_Minh';
 const TABS = {
@@ -74,7 +78,7 @@ function doGet(e) {
     return out_({ ok: true, photos });
   }
   if (p.action === 'list') {
-    if (p.key !== ADMIN_KEY) return out_({ ok: false, error: 'Sai mật khẩu' });
+    if (!auth_(p)) { Utilities.sleep(800); return out_({ ok: false, error: DENY }); }
     return out_({
       ok: true,
       guests: rows_('guests').map(r => ({ id: r[0], name: r[1], side: r[2], link: r[3], created: fmt_(r[4]) })),
@@ -117,7 +121,7 @@ function doPost(e) {
     }
 
     // ---- các thao tác cần mật khẩu ----
-    if (d.key !== ADMIN_KEY) return out_({ ok: false, error: 'Sai mật khẩu' });
+    if (!auth_(d)) return out_({ ok: false, error: DENY });
 
     if (d.action === 'addGuests') {
       const s = sheet_('guests');

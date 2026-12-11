@@ -15,7 +15,7 @@
 1. Vào https://sheets.new để tạo một Google Sheet mới, đặt tên ví dụ "Thiệp cưới – Khách mời".
 2. Mở menu **Tiện ích mở rộng → Apps Script**.
 3. Xoá hết code mẫu, dán **toàn bộ** nội dung file `google-apps-script.gs` vào.
-4. Ở dòng đầu, đổi `ADMIN_KEY = 'doi-mat-khau-nay'` thành mật khẩu riêng của bạn.
+4. Ở đầu file, đổi `ADMIN_USER` (tài khoản) và `ADMIN_KEY` (mật khẩu) thành thông tin đăng nhập trang admin của bạn. Chỉ sửa trong Apps Script, **đừng** ghi mật khẩu thật vào file `google-apps-script.gs` trong code đẩy lên GitHub/Vercel, vì ai cũng tải được file đó.
 5. Bấm 💾 **Lưu**.
 6. Bấm **Triển khai (Deploy) → Tùy chọn triển khai mới (New deployment)**:
    - Bấm ⚙ cạnh "Chọn loại" → chọn **Ứng dụng web (Web app)**
@@ -43,11 +43,10 @@ Muốn gửi cho khách thì thiệp phải có link online. Có 2 cách miễn 
 
 ## Bước 4: Tạo link mời cho từng khách
 
-1. Mở `admin.html`. Có thể mở trên mạng (`https://.../admin.html`) hoặc mở file ngay trên máy.
-2. Vào tab **Cài đặt** và điền:
-   - **Link Web App**: URL lấy ở bước 1
-   - **Mật khẩu admin**: giống `ADMIN_KEY`
-   - **Địa chỉ thiệp**: link online của `index.html`, ví dụ `https://ten-ban.netlify.app/`
+1. Mở `https://.../admin.html` rồi **đăng nhập** bằng `ADMIN_USER` / `ADMIN_KEY` đã đặt trong Apps Script. Nếu tick *Ghi nhớ*, lần sau mở lại không phải nhập lại.
+2. Nếu cần, vào tab **Cài đặt** để kiểm tra:
+   - **Link Web App**: đã điền sẵn. Chỉ sửa nếu bạn tạo deployment mới.
+   - **Địa chỉ thiệp**: tự lấy theo link đang mở. Sửa nếu thiệp nằm ở địa chỉ khác.
 3. Sang tab **Khách mời & tạo link**: nhập tên (mỗi dòng một người), chọn **Nhà trai / Nhà gái**, rồi bấm **Tạo link mời**.
 4. Bấm **Sao chép lời mời** rồi dán vào Zalo/Messenger. Trên điện thoại có thêm nút **Chia sẻ**.
 
@@ -82,4 +81,4 @@ Sau đó, trong `admin.html` → tab **Ảnh**:
 
 - Nếu chưa điền `api` thì thiệp vẫn chạy bình thường, nhưng phản hồi chỉ lưu trên máy của khách và bạn **không** nhận được.
 - Ai mở thiệp bằng link chung (không có tên) thì phải tự nhập tên trước khi xác nhận. Phản hồi đó vẫn hiện trong tab Phản hồi, ghi chú "từ link chung".
-- Mật khẩu admin chỉ dùng để xem danh sách và tạo/xoá khách. Đừng gửi link `admin.html` kèm mật khẩu cho người khác.
+- Tài khoản/mật khẩu admin dùng để xem danh sách, tạo/xoá khách và đổi ảnh. Đừng gửi cho người khác. Muốn đổi mật khẩu thì sửa `ADMIN_KEY` trong Apps Script rồi triển khai **Phiên bản mới**; máy nào đang đăng nhập sẽ tự bị đăng xuất.

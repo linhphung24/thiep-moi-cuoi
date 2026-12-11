@@ -77,11 +77,41 @@ textarea.in{resize:vertical;min-height:110px;line-height:1.6}
 .slot .acts{display:flex;gap:4px;flex-wrap:wrap}
 .slot .acts .btn{padding:5px 10px;font-size:11.5px}
 .slot.busy{opacity:.5;pointer-events:none}
+#login{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 30%,#2b3d66,var(--navy) 70%);display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:100%;max-width:360px;background:var(--card);border-radius:18px;padding:30px 26px 26px;box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:center}
+.login-card .lg-logo{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;border:1.5px solid var(--gold);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:28px}
+.login-card h1{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:26px;color:var(--navy)}
+.login-card p{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.25em;color:var(--gold);margin:4px 0 8px}
+.login-card label.f{text-align:left}
+.login-card .remember{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin-top:14px;cursor:pointer}
+.login-card .lg-err{color:var(--red);font-size:12.5px;min-height:18px;margin:10px 0 4px}
+.login-card .btn{width:100%;justify-content:center;padding:12px}
+.pw{position:relative}.pw .in{padding-right:44px}
+.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:6px 8px;font-size:12px;color:var(--muted)}
+header{position:relative}
+#logout{position:absolute;right:16px;top:18px;font-size:12px;border:1px solid rgba(244,230,198,.4);border-radius:999px;padding:6px 12px;opacity:.85}
 @media (max-width:560px){.item{grid-template-columns:1fr}.item .acts{justify-content:flex-start}}
 </style>
 </head>
 <body>
+<!-- ===== ĐĂNG NHẬP ===== -->
+<div id="login">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <div class="lg-logo">✈</div>
+    <h1>Quản lý thiệp cưới</h1>
+    <p>ĐĂNG NHẬP QUẢN TRỊ</p>
+    <label class="f" for="lUser">Tài khoản</label>
+    <input class="in" id="lUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label class="f" for="lPass">Mật khẩu</label>
+    <div class="pw"><input class="in" id="lPass" name="password" type="password" autocomplete="current-password" required><button type="button" id="lEye">Hiện</button></div>
+    <label class="remember"><input type="checkbox" id="lRem" checked> Ghi nhớ đăng nhập trên máy này</label>
+    <div class="lg-err" id="lErr"></div>
+    <button class="btn" id="lBtn">Đăng nhập</button>
+  </form>
+</div>
+
 <header>
+  <button id="logout">Đăng xuất</button>
   <h1>✈ Quản lý thiệp cưới</h1>
   <p>DANH SÁCH KHÁCH · XÁC NHẬN · LỜI CHÚC · ẢNH</p>
   <nav>
@@ -170,8 +200,6 @@ textarea.in{resize:vertical;min-height:110px;line-height:1.6}
       <p class="hint">Làm theo file <b>HUONG-DAN.md</b> để lấy link Web App. Cài đặt chỉ lưu trên trình duyệt này.</p>
       <label class="f">Link Web App (Apps Script)</label>
       <input class="in" id="sApi" placeholder="https://script.google.com/macros/s/.../exec">
-      <label class="f">Mật khẩu admin (ADMIN_KEY trong script)</label>
-      <input class="in" id="sKey" type="password">
       <label class="f">Địa chỉ thiệp (link gốc gửi cho khách)</label>
       <input class="in" id="sBase" placeholder="https://ten-ban.github.io/thiep-cuoi/">
       <label class="f">Lời nhắn khi chia sẻ — {ten} và {link} sẽ được thay tự động</label>
@@ -191,9 +219,45 @@ textarea.in{resize:vertical;min-height:110px;line-height:1.6}
 
   // ---- cài đặt ----
   const defBase = location.href.split(/[?#]/)[0].replace(/admin\.html$/, 'index.html');
-  const S = Object.assign({ api:'', key:'', base:defBase, msg:'Trân trọng kính mời {ten} đến dự lễ cưới của chúng mình ♥\n{link}' },
+  // link Web App mặc định (giống "api" trong index.html)
+  const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbyZ4BHwxJfY9EI-jEZWHkC1gYHxB60L611migvwe6TT4nj7KyhpAZNB3VcJrmTFLWmwuA/exec';
+  const S = Object.assign({ api:DEFAULT_API, base:defBase, msg:'Trân trọng kính mời {ten} đến dự lễ cưới của chúng mình ♥\n{link}' },
     JSON.parse(localStorage.getItem('wedding-admin') || '{}'));
-  $('#sApi').value = S.api; $('#sKey').value = S.key; $('#sBase').value = S.base; $('#sMsg').value = S.msg;
+  if(!S.api) S.api = DEFAULT_API;
+  delete S.key;
+  $('#sApi').value = S.api; $('#sBase').value = S.base; $('#sMsg').value = S.msg;
+
+  // ---- đăng nhập (kiểm tra tài khoản/mật khẩu bằng Apps Script) ----
+  const AKEY = 'wedding-auth';
+  let AUTH = null;
+  try { AUTH = JSON.parse(sessionStorage.getItem(AKEY) || localStorage.getItem(AKEY) || 'null'); } catch {}
+  const authQ = () => `user=${encodeURIComponent(AUTH?.user || '')}&key=${encodeURIComponent(AUTH?.key || '')}`;
+  const isDeny = r => r && !r.ok && /tài khoản|mật khẩu/i.test(r.error || '');
+  function showLogin(msg){
+    AUTH = null; sessionStorage.removeItem(AKEY); localStorage.removeItem(AKEY);
+    $('#lErr').textContent = msg || ''; $('#login').hidden = false;
+    setTimeout(() => ($('#lUser').value ? $('#lPass') : $('#lUser')).focus(), 50);
+  }
+  $('#lEye').onclick = () => { const p = $('#lPass'), show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('#lEye').textContent = show ? 'Ẩn' : 'Hiện'; };
+  $('#loginForm').onsubmit = async e => {
+    e.preventDefault();
+    const user = $('#lUser').value.trim(), key = $('#lPass').value;
+    if(!user || !key) return;
+    $('#lBtn').disabled = true; $('#lBtn').textContent = 'Đang kiểm tra...'; $('#lErr').textContent = '';
+    AUTH = { user, key };
+    try {
+      const r = await (await fetch(`${S.api}?action=list&${authQ()}`)).json();
+      if(!r.ok) throw new Error(r.error);
+      (($('#lRem').checked) ? localStorage : sessionStorage).setItem(AKEY, JSON.stringify(AUTH));
+      $('#lPass').value = ''; $('#login').hidden = true;
+      load(); loadPhotos();
+    } catch(err){
+      AUTH = null;
+      $('#lErr').textContent = /tài khoản|mật khẩu/i.test(err.message) ? 'Sai tài khoản hoặc mật khẩu' : 'Không kết nối được máy chủ, thử lại sau nhé';
+    }
+    $('#lBtn').disabled = false; $('#lBtn').textContent = 'Đăng nhập';
+  };
+  $('#logout').onclick = () => { if(confirm('Đăng xuất khỏi trang quản lý?')) showLogin(); };
 
   // ---- dữ liệu ----
   let guests = JSON.parse(localStorage.getItem('wedding-guests') || '[]');  // dùng khi chưa có Sheet
@@ -203,13 +267,15 @@ textarea.in{resize:vertical;min-height:110px;line-height:1.6}
   function status(cls, msg){ const s = $('#status'); s.className = 'status-bar ' + cls; s.innerHTML = msg; }
 
   async function load(){
+    if(!AUTH) return showLogin();
     if(!S.api){
       status('warn', 'Chưa kết nối Google Sheet — link vẫn tạo được, nhưng danh sách chỉ lưu trên máy này và <b>chưa nhận được phản hồi của khách</b>. Vào tab <b>Cài đặt</b> để kết nối.');
       renderAll(); return;
     }
     status('ok', 'Đang tải dữ liệu từ Google Sheet...');
     try {
-      const r = await (await fetch(`${S.api}?action=list&key=${encodeURIComponent(S.key)}`)).json();
+      const r = await (await fetch(`${S.api}?action=list&${authQ()}`)).json();
+      if(isDeny(r)) return showLogin('Phiên đăng nhập đã hết hạn hoặc mật khẩu đã đổi — đăng nhập lại nhé.');
       if(!r.ok) throw new Error(r.error);
       guests = r.guests; rsvp = r.rsvp; wishes = r.wishes;
       // khách đã tạo trước khi kết nối Sheet → đẩy lên Sheet
@@ -221,13 +287,13 @@ textarea.in{resize:vertical;min-height:110px;line-height:1.6}
       }
       status('ok', `✓ Đã kết nối Google Sheet · ${guests.length} khách · cập nhật lúc ${new Date().toLocaleTimeString('vi-VN')}`);
     } catch(e){
-      status('err', 'Không tải được dữ liệu: ' + esc(e.message || e) + '. Kiểm tra link Web App và mật khẩu trong tab Cài đặt.');
+      status('err', 'Không tải được dữ liệu: ' + esc(e.message || e) + '. Kiểm tra link Web App trong tab Cài đặt.');
     }
     renderAll();
   }
 
   async function post(data){
-    const body = JSON.stringify({ ...data, key:S.key });
+    const body = JSON.stringify({ ...data, user:AUTH?.user, key:AUTH?.key });
     try { const r = await (await fetch(S.api, { method:'POST', body })).json(); if(!r.ok) throw new Error(r.error); return true; }
     catch(e){
       if(e.message && !/fetch|network|JSON/i.test(e.message)) { toast('Lỗi: ' + e.message); return false; }
@@ -471,12 +537,12 @@ textarea.in{resize:vertical;min-height:110px;line-height:1.6}
   };
 
   $('#saveS').onclick = () => {
-    Object.assign(S, { api:$('#sApi').value.trim(), key:$('#sKey').value, base:$('#sBase').value.trim() || defBase, msg:$('#sMsg').value || S.msg });
+    Object.assign(S, { api:$('#sApi').value.trim() || DEFAULT_API, base:$('#sBase').value.trim() || defBase, msg:$('#sMsg').value || S.msg });
     localStorage.setItem('wedding-admin', JSON.stringify(S));
     toast('Đã lưu cài đặt'); load(); loadPhotos();
   };
 
-  load(); loadPhotos();
+  if(AUTH){ $('#login').hidden = true; load(); loadPhotos(); } else showLogin();
 })();
 </script>
 </body>
