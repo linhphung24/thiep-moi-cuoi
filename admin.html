@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Quản lý thiệp cưới</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Be+Vietnam+Pro:wght@400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
+<style>
+:root{--navy:#1f2d4d;--gold:#c9a45c;--red:#b23a3a;--green:#2f7a52;--paper:#f6efe2;--card:#fffdf7;--muted:#7a7566;--line:rgba(31,45,77,.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Be Vietnam Pro",system-ui,sans-serif;background:var(--paper);color:#2b2a33;font-size:14px;padding-bottom:60px}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+header{background:var(--navy);color:#f4e6c6;padding:18px 20px 0}
+header h1{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:26px}
+header p{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.25em;opacity:.7;margin-top:2px}
+nav{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
+nav button{padding:10px 16px;border-radius:10px 10px 0 0;font-size:13px;font-weight:500;opacity:.7;white-space:nowrap}
+nav button.on{background:var(--paper);color:var(--navy);opacity:1}
+main{max-width:860px;margin:0 auto;padding:20px 16px}
+.card{background:var(--card);border-radius:14px;padding:18px;box-shadow:0 4px 16px rgba(60,40,10,.07);margin-bottom:16px}
+.card h2{font-family:"Cormorant Garamond",serif;font-size:22px;color:var(--navy);font-weight:600;margin-bottom:4px}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.6}
+label.f{display:block;font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin:14px 0 5px}
+.in{width:100%;border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 12px;outline:none}
+.in:focus{border-color:var(--navy)}
+textarea.in{resize:vertical;min-height:110px;line-height:1.6}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--navy);color:#f4e6c6;border-radius:999px;padding:10px 20px;font-weight:500;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.btn.ghost{background:transparent;color:var(--navy);border:1.5px solid var(--navy)}
+.btn.sm{padding:6px 12px;font-size:12px}
+.btn:disabled{opacity:.5}
+.seg{display:inline-flex;border:1.5px solid var(--navy);border-radius:999px;overflow:hidden}
+.seg button{padding:8px 14px;font-size:12.5px;color:var(--navy)}
+.seg button.on{background:var(--navy);color:#f4e6c6}
+.status-bar{font-size:12.5px;padding:10px 14px;border-radius:8px;margin-bottom:16px}
+.status-bar.ok{background:#e3f0e7;color:var(--green)}
+.status-bar.warn{background:#fbecd5;color:#8a5a12}
+.status-bar.err{background:#f8dede;color:var(--red)}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 2px 10px rgba(60,40,10,.06)}
+.stat b{display:block;font-family:"IBM Plex Mono",monospace;font-size:26px;color:var(--navy)}
+.stat span{font-size:12px;color:var(--muted)}
+.stat.g b{color:var(--green)}.stat.r b{color:var(--red)}.stat.y b{color:#a87a1e}
+
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar .in{flex:1;min-width:180px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);font-size:12.5px;background:#fff}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+
+.list{display:flex;flex-direction:column;gap:8px}
+.item{background:var(--card);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;box-shadow:0 1px 6px rgba(60,40,10,.05)}
+.item .nm{font-weight:600;color:var(--navy);font-size:15px}
+.item .sub{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all}
+.item .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px;margin-left:6px;vertical-align:middle}
+.badge.yes{background:#e3f0e7;color:var(--green)}.badge.no{background:#f8dede;color:var(--red)}.badge.wait{background:#eee8dc;color:var(--muted)}
+.tag{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.1em;color:var(--gold);margin-left:4px}
+.empty{text-align:center;color:var(--muted);padding:30px 0;font-size:13px}
+.wish{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.wish b{color:var(--navy)}.wish small{color:var(--muted);font-size:11px;margin-left:6px}
+.wish p{margin-top:4px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#f4e6c6;padding:10px 18px;border-radius:999px;font-size:13px;opacity:0;transition:all .3s;pointer-events:none;z-index:9}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media (max-width:560px){.item{grid-template-columns:1fr}.item .acts{justify-content:flex-start}}
+</style>
+</head>
+<body>
+<header>
+  <h1>✈ Quản lý thiệp cưới</h1>
+  <p>DANH SÁCH KHÁCH · XÁC NHẬN · LỜI CHÚC</p>
+  <nav>
+    <button data-tab="guests" class="on">Khách mời & tạo link</button>
+    <button data-tab="rsvp">Phản hồi</button>
+    <button data-tab="wishes">Lời chúc</button>
+    <button data-tab="settings">Cài đặt</button>
+  </nav>
+</header>
+
+<main>
+  <div class="status-bar" id="status"></div>
+
+  <!-- ===== KHÁCH MỜI ===== -->
+  <section data-panel="guests">
+    <div class="card">
+      <h2>Thêm khách mời</h2>
+      <p class="hint">Mỗi dòng một tên — đúng cách bạn muốn hiện trên thiệp, ví dụ <i>Anh Nam & người thương</i>, <i>Gia đình chú Tư</i>.</p>
+      <label class="f">Tên khách</label>
+      <textarea class="in" id="names" placeholder="Anh Nam & người thương&#10;Chị Hoa&#10;Gia đình chú Tư"></textarea>
+      <label class="f">Khách của bên</label>
+      <div class="row">
+        <div class="seg" id="sideSeg">
+          <button data-v="groom" class="on">Nhà trai</button><button data-v="bride">Nhà gái</button>
+        </div>
+        <span class="hint">Thiệp sẽ mở sẵn lịch tiệc của bên này.</span>
+      </div>
+      <div class="row" style="margin-top:16px"><button class="btn" id="addBtn">＋ Tạo link mời</button></div>
+    </div>
+
+    <div class="toolbar">
+      <input class="in" id="gSearch" placeholder="Tìm khách...">
+      <div class="chips" id="gSideF">
+        <button class="chip on" data-v="">Tất cả</button><button class="chip" data-v="groom">Nhà trai</button><button class="chip" data-v="bride">Nhà gái</button>
+      </div>
+    </div>
+    <div class="list" id="gList"></div>
+  </section>
+
+  <!-- ===== PHẢN HỒI ===== -->
+  <section data-panel="rsvp" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="toolbar">
+      <input class="in" id="rSearch" placeholder="Tìm tên...">
+      <div class="chips" id="rFilter">
+        <button class="chip on" data-v="">Tất cả</button>
+        <button class="chip" data-v="yes">Tham dự</button>
+        <button class="chip" data-v="no">Không đến</button>
+        <button class="chip" data-v="wait">Chưa trả lời</button>
+      </div>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn ghost sm" id="reload">↻ Làm mới</button>
+      <button class="btn ghost sm" id="csv">⬇ Tải file Excel (CSV)</button>
+    </div>
+    <div class="list" id="rList"></div>
+  </section>
+
+  <!-- ===== LỜI CHÚC ===== -->
+  <section data-panel="wishes" hidden>
+    <div id="wList"></div>
+  </section>
+
+  <!-- ===== CÀI ĐẶT ===== -->
+  <section data-panel="settings" hidden>
+    <div class="card">
+      <h2>Kết nối Google Sheet</h2>
+      <p class="hint">Làm theo file <b>HUONG-DAN.md</b> để lấy link Web App. Cài đặt chỉ lưu trên trình duyệt này.</p>
+      <label class="f">Link Web App (Apps Script)</label>
+      <input class="in" id="sApi" placeholder="https://script.google.com/macros/s/.../exec">
+      <label class="f">Mật khẩu admin (ADMIN_KEY trong script)</label>
+      <input class="in" id="sKey" type="password">
+      <label class="f">Địa chỉ thiệp (link gốc gửi cho khách)</label>
+      <input class="in" id="sBase" placeholder="https://ten-ban.github.io/thiep-cuoi/">
+      <label class="f">Lời nhắn khi chia sẻ — {ten} và {link} sẽ được thay tự động</label>
+      <textarea class="in" id="sMsg" style="min-height:80px"></textarea>
+      <div class="row" style="margin-top:16px"><button class="btn" id="saveS">Lưu & kiểm tra kết nối</button></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const SIDE = { groom:'Nhà trai', bride:'Nhà gái' };
+  let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2200); };
+
+  // ---- cài đặt ----
+  const defBase = location.href.split(/[?#]/)[0].replace(/admin\.html$/, 'index.html');
+  const S = Object.assign({ api:'', key:'', base:defBase, msg:'Trân trọng kính mời {ten} đến dự lễ cưới của chúng mình ♥\n{link}' },
+    JSON.parse(localStorage.getItem('wedding-admin') || '{}'));
+  $('#sApi').value = S.api; $('#sKey').value = S.key; $('#sBase').value = S.base; $('#sMsg').value = S.msg;
+
+  // ---- dữ liệu ----
+  let guests = JSON.parse(localStorage.getItem('wedding-guests') || '[]');  // dùng khi chưa có Sheet
+  let rsvp = [], wishes = [];
+  const saveLocal = () => localStorage.setItem('wedding-guests', JSON.stringify(guests));
+
+  function status(cls, msg){ const s = $('#status'); s.className = 'status-bar ' + cls; s.innerHTML = msg; }
+
+  async function load(){
+    if(!S.api){
+      status('warn', 'Chưa kết nối Google Sheet — link vẫn tạo được, nhưng danh sách chỉ lưu trên máy này và <b>chưa nhận được phản hồi của khách</b>. Vào tab <b>Cài đặt</b> để kết nối.');
+      renderAll(); return;
+    }
+    status('ok', 'Đang tải dữ liệu từ Google Sheet...');
+    try {
+      const r = await (await fetch(`${S.api}?action=list&key=${encodeURIComponent(S.key)}`)).json();
+      if(!r.ok) throw new Error(r.error);
+      guests = r.guests; rsvp = r.rsvp; wishes = r.wishes;
+      // khách đã tạo trước khi kết nối Sheet → đẩy lên Sheet
+      const local = JSON.parse(localStorage.getItem('wedding-guests') || '[]').filter(l => !guests.some(g => g.id === l.id));
+      if(local.length && confirm(`Có ${local.length} khách đã tạo trên máy này trước khi kết nối. Đẩy lên Google Sheet?`)){
+        if(await post({ action:'addGuests', guests:local.map(g => ({ ...g, link:linkOf(g) })) })){
+          guests.push(...local); localStorage.removeItem('wedding-guests');
+        }
+      }
+      status('ok', `✓ Đã kết nối Google Sheet · ${guests.length} khách · cập nhật lúc ${new Date().toLocaleTimeString('vi-VN')}`);
+    } catch(e){
+      status('err', 'Không tải được dữ liệu: ' + esc(e.message || e) + '. Kiểm tra link Web App và mật khẩu trong tab Cài đặt.');
+    }
+    renderAll();
+  }
+
+  async function post(data){
+    const body = JSON.stringify({ ...data, key:S.key });
+    try { const r = await (await fetch(S.api, { method:'POST', body })).json(); if(!r.ok) throw new Error(r.error); return true; }
+    catch(e){
+      if(e.message && !/fetch|network|JSON/i.test(e.message)) { toast('Lỗi: ' + e.message); return false; }
+      await fetch(S.api, { method:'POST', mode:'no-cors', body }); return true;
+    }
+  }
+
+  // ---- link ----
+  const linkOf = g => {
+    const u = new URL(S.base || defBase);
+    u.searchParams.set('to', g.name); u.searchParams.set('id', g.id);
+    if(g.side) u.searchParams.set('side', g.side);
+    return u.toString();
+  };
+  const msgOf = g => S.msg.replace(/\{ten\}/g, g.name).replace(/\{link\}/g, linkOf(g));
+  const newId = () => Math.random().toString(36).slice(2, 8);
+
+  // ---- tạo khách ----
+  let side = 'groom';
+  $('#sideSeg').onclick = e => { const b = e.target.closest('button'); if(!b) return; side = b.dataset.v; $$('#sideSeg button').forEach(x => x.classList.toggle('on', x === b)); };
+  $('#addBtn').onclick = async () => {
+    const names = $('#names').value.split('\n').map(s => s.trim()).filter(Boolean);
+    if(!names.length){ toast('Nhập ít nhất một tên'); return; }
+    const list = names.map(name => ({ id:newId(), name, side }));
+    list.forEach(g => g.link = linkOf(g));
+    $('#addBtn').disabled = true;
+    if(S.api){
+      const ok = await post({ action:'addGuests', guests:list });
+      if(!ok){ $('#addBtn').disabled = false; return; }
+      guests.push(...list.map(g => ({ ...g, created:'' })));
+    } else { guests.push(...list); saveLocal(); }
+    $('#addBtn').disabled = false; $('#names').value = '';
+    renderAll(); toast(`Đã tạo ${list.length} link mời ✈`);
+    if(S.api) setTimeout(load, 1500);
+  };
+
+  // ---- trạng thái của 1 khách ----
+  const rsvpOf = g => rsvp.find(r => r.id && r.id === g.id);
+  const badge = r => !r ? '<span class="badge wait">Chưa trả lời</span>'
+    : r.attend === 'Có' ? `<span class="badge yes">Tham dự · ${r.count} người</span>` : '<span class="badge no">Không đến</span>';
+
+  // ---- danh sách khách ----
+  let gSide = '';
+  $('#gSideF').onclick = e => { const b = e.target.closest('.chip'); if(!b) return; gSide = b.dataset.v; $$('#gSideF .chip').forEach(x => x.classList.toggle('on', x === b)); renderGuests(); };
+  $('#gSearch').oninput = renderGuests;
+  function renderGuests(){
+    const q = $('#gSearch').value.trim().toLowerCase();
+    const list = guests.filter(g => (!gSide || g.side === gSide) && (!q || g.name.toLowerCase().includes(q))).slice().reverse();
+    $('#gList').innerHTML = list.length ? list.map(g => `
+      <div class="item" data-id="${esc(g.id)}">
+        <div><div class="nm">${esc(g.name)}<span class="tag">${esc(SIDE[g.side] || '')}</span>${badge(rsvpOf(g))}</div><div class="sub">${esc(linkOf(g))}</div></div>
+        <div class="acts">
+          <button class="btn sm" data-a="copy">Sao chép lời mời</button>
+          ${navigator.share ? '<button class="btn ghost sm" data-a="share">Chia sẻ</button>' : ''}
+          <button class="btn ghost sm" data-a="open">Xem</button>
+          <button class="btn ghost sm" data-a="del" title="Xoá">✕</button>
+        </div>
+      </div>`).join('') : '<div class="empty">Chưa có khách nào. Thêm tên ở trên để tạo link mời.</div>';
+  }
+  $('#gList').onclick = async e => {
+    const b = e.target.closest('[data-a]'); if(!b) return;
+    const g = guests.find(x => x.id === b.closest('.item').dataset.id); if(!g) return;
+    if(b.dataset.a === 'copy'){ await navigator.clipboard.writeText(msgOf(g)); toast('Đã sao chép — dán vào Zalo/Messenger để gửi'); }
+    if(b.dataset.a === 'share'){ try { await navigator.share({ text: msgOf(g) }); } catch {} }
+    if(b.dataset.a === 'open') window.open(linkOf(g), '_blank');
+    if(b.dataset.a === 'del'){
+      if(!confirm(`Xoá khách "${g.name}"? (Link đã gửi vẫn mở được)`)) return;
+      if(S.api && !(await post({ action:'deleteGuest', id:g.id }))) return;
+      guests = guests.filter(x => x !== g); if(!S.api) saveLocal(); renderAll();
+    }
+  };
+
+  // ---- phản hồi ----
+  let rF = '';
+  $('#rFilter').onclick = e => { const b = e.target.closest('.chip'); if(!b) return; rF = b.dataset.v; $$('#rFilter .chip').forEach(x => x.classList.toggle('on', x === b)); renderRsvp(); };
+  $('#rSearch').oninput = renderRsvp;
+  function rows(){
+    // khách trong danh sách + người trả lời từ link chung (không có id)
+    const out = guests.map(g => { const r = rsvpOf(g); return { name:g.name, side:g.side, r }; });
+    rsvp.filter(r => !r.id || !guests.some(g => g.id === r.id)).forEach(r => out.push({ name:r.name, side:r.side, r, open:true }));
+    return out;
+  }
+  const st = x => !x.r ? 'wait' : x.r.attend === 'Có' ? 'yes' : 'no';
+  function renderRsvp(){
+    const all = rows();
+    const yes = all.filter(x => st(x) === 'yes');
+    const people = yes.reduce((s,x) => s + (+x.r.count || 1), 0);
+    $('#stats').innerHTML = `
+      <div class="stat"><b>${all.length}</b><span>Tổng khách mời</span></div>
+      <div class="stat g"><b>${yes.length}</b><span>Xác nhận tham dự</span></div>
+      <div class="stat g"><b>${people}</b><span>Tổng số người đến</span></div>
+      <div class="stat r"><b>${all.filter(x => st(x) === 'no').length}</b><span>Không đến</span></div>
+      <div class="stat y"><b>${all.filter(x => st(x) === 'wait').length}</b><span>Chưa trả lời</span></div>`;
+    const q = $('#rSearch').value.trim().toLowerCase();
+    const list = all.filter(x => (!rF || st(x) === rF) && (!q || x.name.toLowerCase().includes(q)));
+    $('#rList').innerHTML = !S.api ? '<div class="empty">Cần kết nối Google Sheet (tab Cài đặt) để nhận phản hồi của khách.</div>'
+      : list.length ? list.map(x => `<div class="item"><div><div class="nm">${esc(x.name)}<span class="tag">${esc(SIDE[x.side] || '')}</span>${badge(x.r)}</div>
+          <div class="sub">${x.r ? 'Trả lời lúc ' + esc(x.r.time) : 'Chưa mở / chưa trả lời'}${x.open ? ' · từ link chung' : ''}</div></div></div>`).join('')
+      : '<div class="empty">Không có ai trong mục này.</div>';
+  }
+  $('#reload').onclick = load;
+  $('#csv').onclick = () => {
+    const q = v => `"${String(v ?? '').replace(/"/g,'""')}"`;
+    const lines = [['Tên khách','Bên','Trạng thái','Số người','Thời gian trả lời','Link'].map(q).join(',')];
+    rows().forEach(x => {
+      const g = guests.find(g => g.name === x.name);
+      lines.push([x.name, SIDE[x.side] || '', {yes:'Tham dự',no:'Không đến',wait:'Chưa trả lời'}[st(x)], x.r?.count ?? '', x.r?.time ?? '', g ? linkOf(g) : ''].map(q).join(','));
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' }));
+    a.download = 'danh-sach-khach-moi.csv'; a.click();
+  };
+
+  // ---- lời chúc ----
+  function renderWishes(){
+    $('#wList').innerHTML = !S.api ? '<div class="empty">Cần kết nối Google Sheet để xem lời chúc của khách.</div>'
+      : wishes.length ? wishes.slice().reverse().map(w => `<div class="wish"><b>${esc(w.name)}</b><small>${esc(w.time)}</small><p>${esc(w.text)}</p></div>`).join('')
+      : '<div class="empty">Chưa có lời chúc nào.</div>';
+  }
+
+  function renderAll(){ renderGuests(); renderRsvp(); renderWishes(); }
+
+  // ---- tabs ----
+  $('nav').onclick = e => {
+    const b = e.target.closest('button'); if(!b) return;
+    $$('nav button').forEach(x => x.classList.toggle('on', x === b));
+    $$('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== b.dataset.tab);
+  };
+
+  $('#saveS').onclick = () => {
+    Object.assign(S, { api:$('#sApi').value.trim(), key:$('#sKey').value, base:$('#sBase').value.trim() || defBase, msg:$('#sMsg').value || S.msg });
+    localStorage.setItem('wedding-admin', JSON.stringify(S));
+    toast('Đã lưu cài đặt'); load();
+  };
+
+  load();
+})();
+</script>
+</body>
+</html>
