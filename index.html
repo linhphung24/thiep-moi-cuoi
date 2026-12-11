@@ -413,7 +413,8 @@ section{padding:56px 22px;position:relative}
 
 <!-- ============================================================
      ✏️  SỬA THÔNG TIN THIỆP Ở ĐÂY
-     - Ảnh: bỏ file vào thư mục images/ rồi sửa tên file bên dưới.
+     - Ảnh: đổi trực tiếp trong admin.html → tab "Ảnh" (lưu lên Google Drive).
+       Các đường dẫn images/... bên dưới chỉ là ảnh mặc định khi chưa đổi.
      - Link riêng cho từng khách: tạo ở trang admin.html
        (dạng index.html?to=Anh%20Nam&id=xxxx&side=groom).
      ============================================================ -->
@@ -729,7 +730,27 @@ const WEDDING = {
 (() => {
   const W = WEDDING, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const get = path => path.split('.').reduce((o,k) => o && o[k], W);
+  const get = (path, root = W) => path.split('.').reduce((o,k) => o && o[k], root);
+  const api = (W.api || '').trim();
+
+  // ---- ảnh do admin đổi (lưu trên Google Drive, danh sách trong Sheet "Ảnh") ----
+  const DEF = JSON.parse(JSON.stringify(W));
+  const SLOTS = ['heroPhoto','postcardPhoto','endingPhoto','groom.photo','bride.photo','gift.groom.qr','gift.bride.qr', ...DEF.story.map((_,i) => `story.${i}.photo`)];
+  const setPath = (path, v) => { const ks = path.split('.'), last = ks.pop(), t = ks.length ? get(ks.join('.')) : W; if(t && typeof t === 'object') t[last] = v; };
+  function applyPhotos(list){
+    SLOTS.forEach(p => setPath(p, get(p, DEF)));
+    W.album = DEF.album.slice();
+    const al = [];
+    (list || []).forEach(({key, url}) => {
+      if(!url || !key) return;
+      if(String(key).startsWith('album:')) al.push(url);
+      else if(SLOTS.includes(key)) setPath(key, url);
+    });
+    if(al.length) W.album = al;   // đã có ảnh album trên Drive → thay toàn bộ album mặc định
+  }
+  const PKEY = 'wedding-photos';
+  let photoSig = api ? (localStorage.getItem(PKEY) || '') : '';
+  try { if(photoSig) applyPhotos(JSON.parse(photoSig)); } catch {}
   const d = new Date(W.weddingDate);
   const pad = n => String(n).padStart(2,'0');
   const dd = pad(d.getDate()), mm = pad(d.getMonth()+1), yy = d.getFullYear();
@@ -741,7 +762,12 @@ const WEDDING = {
     el.innerHTML = '';
     if(!src){ el.classList.add('missing'); return; }
     const img = new Image(); img.loading = 'lazy'; img.alt = '';
-    img.onerror = () => { img.remove(); el.classList.add('missing'); };
+    img.onerror = () => {
+      // link ảnh Drive dạng lh3 không mở được → thử link thumbnail của Drive
+      const m = /lh3\.googleusercontent\.com\/d\/([\w-]+)/.exec(img.src);
+      if(m && !img.dataset.fb){ img.dataset.fb = 1; img.src = `https://drive.google.com/thumbnail?id=${m[1]}&sz=w2000`; return; }
+      img.remove(); el.classList.add('missing');
+    };
     img.src = src; el.appendChild(img);
   }
   const phEl = src => { const e = document.createElement('div'); e.className = 'ph'; photo(e, src); return e; };
@@ -753,7 +779,6 @@ const WEDDING = {
   const gside = qs.get('side');   // 'groom' | 'bride' — mở sẵn tab nhà trai/nhà gái
 
   // ---- gửi dữ liệu lên Google Sheet ----
-  const api = (W.api || '').trim();
   async function send(data){
     if(!api) return true;
     try { await fetch(api, { method:'POST', body: JSON.stringify(data) }); return true; }
@@ -828,33 +853,44 @@ const WEDDING = {
 
   // ---- câu chuyện ----
   const st = $('#stories');
-  W.story.forEach((s,i) => {
+  const storyEls = W.story.map((s,i) => {
     const el = document.createElement('div');
     el.className = 'story rv' + (i===0 ? ' open' : '');
     el.innerHTML = `<button class="story-h"><div><label>${esc(s.tag)} ✈</label><h4>${esc(s.title)}</h4></div>
       <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="story-b"><div><p>${esc(s.text)}</p>${s.photo ? '<div class="polaroid"></div>' : ''}</div></div>`;
-    if(s.photo) el.querySelector('.polaroid').appendChild(phEl(s.photo));
+      <div class="story-b"><div><p>${esc(s.text)}</p><div class="polaroid"></div></div></div>`;
     el.querySelector('.story-h').onclick = () => el.classList.toggle('open');
     st.appendChild(el);
+    return el;
   });
+  function storyPhotos(){
+    storyEls.forEach((el,i) => {
+      const p = el.querySelector('.polaroid'), src = W.story[i].photo;
+      p.hidden = !src; p.innerHTML = '';
+      if(src) p.appendChild(phEl(src));
+    });
+  }
+  storyPhotos();
 
   // ---- album + lightbox ----
-  const al = $('#album');
-  let col = 0;
-  W.album.forEach((src,i) => {
-    const p = document.createElement('div');
-    // ảnh thứ 5 hiển thị khổ rộng; ảnh cuối cũng rộng nếu bị lẻ ô
-    const wide = col === 0 && (i === 4 || i === W.album.length - 1);
-    col = wide ? 0 : (col + 1) % 2;
-    p.className = 'polaroid rv' + (wide ? ' wide' : '');
-    p.appendChild(phEl(src));
-    p.onclick = () => openLb(i);
-    al.appendChild(p);
-  });
+  const al = $('#album'), lbThumbs = $('#lbThumbs');
+  function renderAlbum(){
+    al.innerHTML = ''; lbThumbs.innerHTML = '';
+    let col = 0;
+    W.album.forEach((src,i) => {
+      const p = document.createElement('div');
+      // ảnh thứ 5 hiển thị khổ rộng; ảnh cuối cũng rộng nếu bị lẻ ô
+      const wide = col === 0 && (i === 4 || i === W.album.length - 1);
+      col = wide ? 0 : (col + 1) % 2;
+      p.className = 'polaroid rv' + (wide ? ' wide' : '');
+      p.appendChild(phEl(src));
+      p.onclick = () => openLb(i);
+      al.appendChild(p);
+      const t = phEl(src); t.onclick = () => showLb(i); lbThumbs.appendChild(t);
+    });
+  }
+  renderAlbum();
   let lbI = 0;
-  const lbThumbs = $('#lbThumbs');
-  W.album.forEach((src,i) => { const t = phEl(src); t.onclick = () => showLb(i); lbThumbs.appendChild(t); });
   function showLb(i){
     lbI = (i + W.album.length) % W.album.length;
     const box = $('#lbImg'); box.innerHTML = '';
@@ -976,6 +1012,23 @@ const WEDDING = {
   // ---- reveal on scroll ----
   const io = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold:.15});
   const observeAll = () => $$('.rv:not(.in)').forEach(el => io.observe(el));
+
+  // ---- tải ảnh mới nhất admin đã đổi ----
+  async function fetchPhotos(){
+    if(!api) return;
+    try {
+      const r = await (await fetch(api + '?action=photos')).json();
+      if(!r.ok || !Array.isArray(r.photos)) return;   // script cũ chưa có phần Ảnh
+      const sig = JSON.stringify(r.photos || []);
+      if(sig === photoSig) return;          // không có gì thay đổi so với lần trước
+      photoSig = sig; localStorage.setItem(PKEY, sig);
+      applyPhotos(r.photos);
+      $$('.ph[data-src]').forEach(e => photo(e, get(e.dataset.src)));
+      storyPhotos(); renderAlbum();
+      if(!document.body.classList.contains('locked')) observeAll();
+    } catch {}
+  }
+  fetchPhotos();
 
   // ---- mở bìa ----
   $('#openBtn').onclick = () => {

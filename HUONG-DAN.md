@@ -62,6 +62,22 @@ Khi khách mở link:
 - **Trong `admin.html` → tab Phản hồi**: xem tổng số khách, số người sẽ đến, ai không đến, ai chưa trả lời. Có lọc, tìm kiếm và nút **Tải file Excel (CSV)**.
 - **Trong Google Sheet**: mọi dữ liệu nằm ở 3 trang tính *Khách mời*, *Xác nhận* và *Lời chúc*.
 
+## Đổi ảnh trên thiệp (tab Ảnh)
+
+Lần đầu dùng tính năng này (hoặc sau khi dán bản script mới có phần Ảnh), bạn cần cấp thêm quyền Google Drive:
+
+1. Trong Apps Script, chọn hàm **`setup`** ở thanh trên cùng (cạnh nút ▶ Chạy), rồi bấm **▶ Chạy**. Cửa sổ xin quyền Drive hiện ra, bạn bấm **Cho phép**.
+2. **Triển khai ▾ → Quản lý việc triển khai → ✏️ → Phiên bản: Phiên bản mới → Triển khai.** Làm cách này thì URL giữ nguyên.
+
+Sau đó, trong `admin.html` → tab **Ảnh**:
+
+- **Đổi ảnh**: chọn ảnh từ máy hoặc điện thoại. Ảnh được tự thu nhỏ, lưu vào thư mục Drive *Thiệp cưới – Ảnh* và hiện trên thiệp ngay lập tức.
+- **Link**: dán link ảnh có sẵn (`https://...`). Link chia sẻ Google Drive cũng dùng được, nhưng nhớ bật *Bất kỳ ai có đường liên kết*.
+- **↺**: quay về ảnh mặc định trong thư mục `images/`.
+- **Album**: thêm nhiều ảnh cùng lúc, đổi thứ tự bằng ‹ ›, xoá bằng ✕. Khi đã có ít nhất 1 ảnh album trên Drive, thiệp chỉ dùng các ảnh này.
+- Ảnh cũ bị thay hoặc bị xoá sẽ được chuyển vào **Thùng rác** của Drive.
+- Danh sách ảnh nằm ở trang tính **"Ảnh"**. Đừng sửa tay cột *Vị trí*.
+
 ## Lưu ý
 
 - Nếu chưa điền `api` thì thiệp vẫn chạy bình thường, nhưng phản hồi chỉ lưu trên máy của khách và bạn **không** nhận được.
