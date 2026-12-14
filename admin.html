@@ -115,6 +115,18 @@
     <div id="wishList" class="wish-list"></div>
   </section>
 
+  <section class="panel photos" id="contentPanel">
+    <div class="panel-head">
+      <h2>Nội dung thiệp</h2>
+      <div class="form-actions">
+        <button class="btn sm" id="btnSaveContent" form="contentForm">Lưu nội dung</button>
+        <button class="btn ghost sm" id="btnResetContent" type="button">Khôi phục mặc định</button>
+      </div>
+    </div>
+    <p class="hint" id="contentHint">Sửa tên, gia đình, ngày giờ, địa điểm, lịch trình, quà mừng... rồi bấm <b>Lưu nội dung</b>. Khách mở thiệp sẽ thấy nội dung mới mà không cần sửa code. <b>Khôi phục mặc định</b> sẽ quay về nội dung trong js/config.js.</p>
+    <form id="contentForm" class="cform" autocomplete="off"></form>
+  </section>
+
   <section class="panel photos" id="photosPanel">
     <div class="panel-head">
       <h2>Ảnh trên thiệp</h2>
@@ -170,6 +182,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="js/config.js"></script>
+  <script src="js/remote.js"></script>
   <script src="js/guest-link.js"></script>
   <script src="js/admin.js"></script>
 </body>

@@ -1,6 +1,7 @@
 /**
  * Nhận "Xác nhận tham dự" và "Lời chúc" từ thiệp cưới, lưu vào Google Sheet.
  * Lưu ảnh cưới do admin tải lên vào Google Drive (thư mục "Thiệp cưới – Ảnh").
+ * Lưu nội dung thiệp sửa từ admin (tên, gia đình, ngày giờ, địa điểm...) trong Script Properties.
  * Cách cài: xem README.md (mục "Nhận phản hồi bằng Google Sheet").
  *
  * Lần đầu dán bản có phần Ảnh: chọn hàm "setup" ở thanh trên cùng → bấm ▶ Chạy
@@ -73,9 +74,31 @@ function putPhoto_(slot, url, fileId) {
   sh.appendRow(row);
 }
 
-function photoAction_(p) {
-  if (ADMIN_KEY === "doi-ma-bi-mat-nay") return json_({ ok: false, error: "Hãy đổi ADMIN_KEY trong Apps Script trước khi đổi ảnh" });
+function readConfig_() {
+  const raw = PropertiesService.getScriptProperties().getProperty("config");
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (err) { return null; }
+}
+function readPhotos_() {
+  return rows_(PHOTO_SHEET, PHOTO_HEADERS)
+    .filter((r) => r[0] && r[1])
+    .map((r) => ({ slot: String(r[0]), url: String(r[1]) }));
+}
+
+function adminAction_(p) {
+  if (ADMIN_KEY === "doi-ma-bi-mat-nay") return json_({ ok: false, error: "Hãy đổi ADMIN_KEY trong Apps Script trước" });
   if (p.key !== ADMIN_KEY) return json_({ ok: false, error: "Sai mã quản trị" });
+  if (p.type === "saveConfig") {
+    if (!p.config || typeof p.config !== "object" || Array.isArray(p.config)) return json_({ ok: false, error: "Nội dung không hợp lệ" });
+    const raw = JSON.stringify(p.config);
+    if (raw.length > 9000) return json_({ ok: false, error: "Nội dung quá dài" });
+    PropertiesService.getScriptProperties().setProperty("config", raw);
+    return json_({ ok: true });
+  }
+  if (p.type === "resetConfig") {
+    PropertiesService.getScriptProperties().deleteProperty("config");
+    return json_({ ok: true });
+  }
   const sh = getSheet_(PHOTO_SHEET, PHOTO_HEADERS);
   if (p.type === "orderPhotos") {
     const data = sh.getDataRange().getValues(), head = data.shift();
@@ -125,8 +148,8 @@ function doPost(e) {
         new Date(), clean_(p.name, 60), p.attend === "yes" ? "Tham dự" : "Vắng", Number(p.count) || 0,
         clean_(p.message, 300), clean_(p.guestName, 80), clean_(p.guestId, 20), p.side === "gai" ? "Nhà gái" : "Nhà trai",
       ]);
-    } else if (/^(uploadPhoto|deletePhoto|orderPhotos)$/.test(p.type)) {
-      return photoAction_(p);
+    } else if (/^(uploadPhoto|deletePhoto|orderPhotos|saveConfig|resetConfig)$/.test(p.type)) {
+      return adminAction_(p);
     } else {
       return json_({ ok: false, error: "type không hợp lệ" });
     }
@@ -146,16 +169,12 @@ function rows_(name, headers) {
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
+  if (p.action === "photos") return json_({ photos: readPhotos_() });
+  if (p.action === "site") return json_({ config: readConfig_(), photos: readPhotos_() });
+
   const wishes = rows_(WISH_SHEET, WISH_HEADERS)
     .filter((r) => !String(r[5]).trim())
     .map((r) => ({ name: String(r[1]), message: String(r[2]) }));
-
-  if (p.action === "photos") {
-    const photos = rows_(PHOTO_SHEET, PHOTO_HEADERS)
-      .filter((r) => r[0] && r[1])
-      .map((r) => ({ slot: String(r[0]), url: String(r[1]) }));
-    return json_({ photos });
-  }
 
   if (p.action === "wishes") return json_({ wishes: wishes.slice(-100) });
 

@@ -269,6 +269,7 @@
     settings.key = $("#setKey").value.trim();
     localStorage.setItem(SKEY, JSON.stringify(settings));
     toast("Đã lưu cài đặt");
+    renderContent();
     renderPhotos();
   });
 
@@ -292,19 +293,140 @@
     b.disabled = false; b.textContent = "↻ Tải phản hồi";
   };
 
+  /* ---------- Nội dung thiệp ---------- */
+  const getPath = (o, path) => path.split(".").reduce((v, k) => (v == null ? v : v[k]), o);
+  const setPath = (o, path, val) => {
+    const ks = path.split("."), last = ks.pop();
+    ks.reduce((v, k) => v[k], o)[last] = val;
+  };
+  const SIDE_NAME = { trai: "Nhà trai", gai: "Nhà gái" };
+  const sideFields = (s) => [
+    { h: "Bố mẹ" },
+    { path: `families.${s}.father`, label: "Bố" },
+    { path: `families.${s}.mother`, label: "Mẹ" },
+    { path: `families.${s}.place`, label: "Quê quán / nơi ở" },
+    { h: "Lễ" },
+    { path: `events.${s}.ceremony.title`, label: "Tên lễ (VD: Lễ thành hôn, Lễ vu quy)" },
+    { path: `events.${s}.ceremony.datetime`, label: "Ngày giờ", type: "datetime-local" },
+    { path: `events.${s}.ceremony.lunar`, label: "Ngày âm lịch" },
+    { path: `events.${s}.ceremony.place`, label: "Nơi tổ chức" },
+    { path: `events.${s}.ceremony.address`, label: "Địa chỉ" },
+    { path: `events.${s}.ceremony.map`, label: "Link Google Maps", type: "url" },
+    { h: "Tiệc cưới" },
+    { path: `events.${s}.party.datetime`, label: "Ngày giờ", type: "datetime-local" },
+    { path: `events.${s}.party.lunar`, label: "Ngày âm lịch" },
+    { path: `events.${s}.party.venue`, label: "Nhà hàng / nơi tổ chức tiệc" },
+    { path: `events.${s}.party.address`, label: "Địa chỉ" },
+    { path: `events.${s}.party.map`, label: "Link Google Maps", type: "url" },
+    { path: `events.${s}.schedule`, label: "Lịch trình (mỗi dòng: giờ + nội dung, VD: 09:00 Đón khách)", type: "schedule" },
+    { h: "Quà mừng" },
+    { path: `gifts.${s}.bank`, label: "Ngân hàng" },
+    { path: `gifts.${s}.account`, label: "Số tài khoản" },
+    { path: `gifts.${s}.owner`, label: "Chủ tài khoản" },
+  ];
+  const CONTENT = [
+    { title: "Cô dâu & chú rể", fields: [
+      { path: "groom.name", label: "Tên chú rể (hiện trên bìa)" },
+      { path: "groom.fullName", label: "Họ tên đầy đủ chú rể" },
+      { path: "bride.name", label: "Tên cô dâu (hiện trên bìa)" },
+      { path: "bride.fullName", label: "Họ tên đầy đủ cô dâu" },
+      { path: "nameOrder", label: "Thứ tự tên trên thiệp", type: "select", options: [["groom-first", "Chú rể trước"], ["bride-first", "Cô dâu trước"]] },
+      { path: "dressColors", label: "Màu trang phục gợi ý (mã màu, cách nhau dấu phẩy)", type: "colors" },
+    ] },
+    { title: SIDE_NAME.trai, fields: sideFields("trai") },
+    { title: SIDE_NAME.gai, fields: sideFields("gai") },
+  ];
+  const ALL_FIELDS = CONTENT.flatMap((g) => g.fields).filter((f) => f.path);
+  const swatches = (list) => list.map((c) => `<i style="background:${esc(c)}"></i>`).join("");
+
+  function fieldHtml(f) {
+    if (f.h) return `<h4>${esc(f.h)}</h4>`;
+    const v = getPath(W, f.path), name = `name="${esc(f.path)}"`;
+    let input;
+    if (f.type === "select") input = `<select ${name}>${f.options.map(([k, l]) => `<option value="${k}" ${k === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+    else if (f.type === "schedule") input = `<textarea ${name} rows="5">${esc(v.map((i) => `${i.time} ${i.text}`).join("\n"))}</textarea>`;
+    else if (f.type === "colors") input = `<input ${name} value="${esc(v.join(", "))}" /><span class="swatch-row">${swatches(v)}</span>`;
+    else input = `<input ${name} type="${f.type || "text"}" value="${esc(v)}" ${f.type === "datetime-local" ? "required" : ""} />`;
+    return `<label>${esc(f.label)}${input}</label>`;
+  }
+
+  function renderContent() {
+    const ready = W.endpoint && settings.key;
+    $("#contentForm").innerHTML =
+      (!W.endpoint ? `<p class="empty">Cần cài Google Apps Script và điền endpoint trong js/config.js (xem README) để sửa nội dung.</p>`
+        : !settings.key ? `<p class="empty">Nhập Mã quản trị trong Cài đặt để sửa nội dung.</p>` : "") +
+      CONTENT.map((g) => `<fieldset ${ready ? "" : "disabled"}><legend>${esc(g.title)}</legend>${g.fields.map(fieldHtml).join("")}</fieldset>`).join("");
+    $("#btnSaveContent").disabled = $("#btnResetContent").disabled = !ready;
+  }
+
+  const parseColors = (s) => s.split(/[\s,;]+/).filter((c) => /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(c));
+  $("#contentForm").addEventListener("input", (e) => {
+    if (e.target.name === "dressColors") $(".swatch-row", e.target.parentNode).innerHTML = swatches(parseColors(e.target.value));
+  });
+
+  function collectContent() {
+    const form = $("#contentForm"), cfg = {};
+    WeddingRemote.EDITABLE.forEach((k) => (cfg[k] = JSON.parse(JSON.stringify(W[k]))));
+    for (const f of ALL_FIELDS) {
+      const raw = form.elements[f.path].value;
+      let v = raw.trim();
+      if (f.type === "schedule") {
+        v = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+          const m = /^(\S+)\s+(.*)$/.exec(l);
+          return m ? { time: m[1], text: m[2] } : { time: "", text: l };
+        });
+      }
+      if (f.type === "colors") {
+        v = parseColors(raw);
+        if (!v.length) throw new Error("Màu trang phục: nhập mã màu dạng #d9b07a");
+      }
+      if (f.type === "datetime-local" && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) throw new Error("Chưa chọn đủ ngày giờ");
+      if (f.type === "datetime-local") v = v.slice(0, 16);
+      setPath(cfg, f.path, v);
+    }
+    // Ảnh QR được quản lý ở mục Ảnh: giữ giá trị mặc định trong config.js
+    cfg.gifts.trai.qr = WeddingRemote.DEFAULTS.gifts.trai.qr;
+    cfg.gifts.gai.qr = WeddingRemote.DEFAULTS.gifts.gai.qr;
+    return cfg;
+  }
+
+  $("#contentForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!siteLoaded) return toast("Chưa tải được nội dung hiện tại từ Apps Script, bấm ↻ Tải lại ở mục Ảnh rồi thử lại");
+    const b = $("#btnSaveContent");
+    b.disabled = true; b.textContent = "Đang lưu...";
+    try {
+      await postAdmin({ type: "saveConfig", config: collectContent() });
+      toast("Đã lưu nội dung ✓ Khách mở thiệp sẽ thấy nội dung mới");
+      await loadSite();
+    } catch (err) {
+      toast(err.message);
+    }
+    b.disabled = false; b.textContent = "Lưu nội dung";
+  });
+  $("#btnResetContent").onclick = async () => {
+    if (!confirm("Quay về nội dung mặc định trong js/config.js? Mọi chỉnh sửa nội dung trên admin sẽ mất.")) return;
+    try {
+      await postAdmin({ type: "resetConfig" });
+      toast("Đã khôi phục nội dung mặc định");
+      await loadSite();
+    } catch (err) {
+      toast(err.message);
+    }
+  };
+
   /* ---------- Ảnh trên thiệp ---------- */
   let photos = []; // [{ slot, url }] lấy từ sheet "Anh"
   const QR_SLOTS = [
-    { slot: "qr-trai", name: "QR · Nhà trai", def: W.gifts.trai.qr },
-    { slot: "qr-gai", name: "QR · Nhà gái", def: W.gifts.gai.qr },
+    { slot: "qr-trai", name: "QR · Nhà trai", def: WeddingRemote.DEFAULTS.gifts.trai.qr },
+    { slot: "qr-gai", name: "QR · Nhà gái", def: WeddingRemote.DEFAULTS.gifts.gai.qr },
   ];
   const urlOf = (slot) => (photos.find((p) => p.slot === slot) || {}).url;
   const albumOf = () => photos.filter((p) => p.slot.startsWith("album:"));
   const newSlot = () => "album:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const imgTag = (u) => (u ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()" />` : "");
-  const api = (q) => W.endpoint + (W.endpoint.includes("?") ? "&" : "?") + q;
 
-  async function postPhoto(data) {
+  async function postAdmin(data) {
     // text/plain để trình duyệt không gửi preflight CORS (Apps Script không hỗ trợ)
     const r = await fetch(W.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ ...data, key: settings.key }) });
     const d = await r.json();
@@ -312,15 +434,21 @@
     return d;
   }
 
-  async function loadPhotos(quiet) {
+  // Tải nội dung + ảnh đang dùng trên thiệp (từ Apps Script)
+  let siteLoaded = false;
+  async function loadSite() {
     if (W.endpoint) {
       try {
-        const d = await (await fetch(api("action=photos"))).json();
-        photos = (d && d.photos) || [];
+        const site = await WeddingRemote.fetchSite();
+        photos = site.photos;
+        WeddingRemote.apply(site);
+        siteLoaded = true;
       } catch (e) {
         toast("Không kết nối được Apps Script: kiểm tra triển khai đã chọn quyền truy cập \"Bất kỳ ai\" và là Phiên bản mới");
       }
     }
+    $("#hdrNames").innerHTML = `${esc(W.groom.name)} <span>&amp;</span> ${esc(W.bride.name)}`;
+    renderContent();
     renderPhotos();
   }
 
@@ -347,7 +475,7 @@
             (i > 0 ? btn("left", "‹", "Lên trước") : "") +
             (i < album.length - 1 ? btn("right", "›", "Xuống sau") : "") +
             btn("del", "✕", "Xoá ảnh này"))).join("")
-        : W.photos.map((u, i) => slot("", i === 0 ? "Save the date" : `Ảnh ${i + 1}`, u, "Mặc định", false, "")).join("") +
+        : WeddingRemote.DEFAULTS.photos.map((u, i) => slot("", i === 0 ? "Save the date" : `Ảnh ${i + 1}`, u, "Mặc định", false, "")).join("") +
           (need ? "" : `<p class="empty">Đang dùng ảnh mặc định trong js/config.js. Bấm <b>＋ Thêm ảnh album</b>: khi đã có ảnh tải lên, thiệp sẽ chỉ dùng các ảnh đó.</p>`));
 
     $("#qrSlots").innerHTML = QR_SLOTS.map((q) => {
@@ -380,7 +508,7 @@
   async function upload(slot, file) {
     const qr = slot.startsWith("qr-");
     const img = await shrink(file, qr ? 1000 : 1800, qr ? "image/png" : "image/jpeg");
-    return postPhoto({ type: "uploadPhoto", slot, ...img });
+    return postAdmin({ type: "uploadPhoto", slot, ...img });
   }
 
   let pickSlot = null;
@@ -398,7 +526,7 @@
     }
     if (!data) return;
     card.classList.add("busy");
-    try { await postPhoto(data); await loadPhotos(); }
+    try { await postAdmin(data); await loadSite(); }
     catch (err) { toast(err.message); card.classList.remove("busy"); }
   }
   $("#albumSlots").onclick = onSlot;
@@ -411,7 +539,7 @@
     const card = $(`.slot[data-slot="${pickSlot}"]`);
     card && card.classList.add("busy");
     toast("Đang tải ảnh lên...");
-    try { await upload(pickSlot, f); toast("Đã đổi ảnh ✓"); await loadPhotos(); }
+    try { await upload(pickSlot, f); toast("Đã đổi ảnh ✓"); await loadSite(); }
     catch (err) { toast(err.message); card && card.classList.remove("busy"); }
   };
 
@@ -431,9 +559,9 @@
     b.textContent = "＋ Thêm ảnh album";
     b.disabled = false;
     if (n) toast(`Đã thêm ${n} ảnh vào album ✓`);
-    await loadPhotos();
+    await loadSite();
   };
-  $("#btnLoadPhotos").onclick = () => loadPhotos().then(() => toast("Đã tải lại ảnh"));
+  $("#btnLoadPhotos").onclick = () => loadSite().then(() => toast("Đã tải lại ảnh"));
 
   /* ---------- Xuất / nhập ---------- */
   function download(name, content, type) {
@@ -474,5 +602,5 @@
   };
 
   render();
-  loadPhotos(true);
+  loadSite();
 })();

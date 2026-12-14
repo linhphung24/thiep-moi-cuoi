@@ -1,4 +1,5 @@
-(function () {
+// Chờ tải nội dung sửa từ admin (nếu có) rồi mới dựng thiệp
+WeddingRemote.load().then(function () {
   const W = window.WEDDING;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -34,6 +35,7 @@
   $("#gateNames").innerHTML = `${esc(first.name)} <em>&amp;</em> ${esc(second.name)}`;
   $("#gateTo").textContent = guest ? `Kính gửi: ${guestName}` : "";
   $("#gateRoof").innerHTML = Art.roof({ mono: "#d9b46c" });
+  $("#gateHint").textContent = "Chạm để mở thiệp";
 
   /* ---------- Tiện ích ---------- */
   function tabs(content) {
@@ -52,22 +54,7 @@
     </div>`;
   }
 
-  let photos = W.photos && W.photos.length ? W.photos : ["assets/photos/1.jpg"];
-
-  // Ảnh đổi từ trang admin (lưu trong Google Sheet). Bản lưu tạm giúp lần mở sau hiện ảnh mới ngay.
-  const PKEY = "wedding_photos_v1";
-  const DEF_QR = { trai: W.gifts.trai.qr, gai: W.gifts.gai.qr };
-  function applyRemotePhotos(list) {
-    W.gifts.trai.qr = DEF_QR.trai;
-    W.gifts.gai.qr = DEF_QR.gai;
-    const album = list.filter((p) => p.slot.indexOf("album:") === 0).map((p) => p.url);
-    if (album.length) photos = album;
-    list.forEach((p) => {
-      if (p.slot === "qr-trai") W.gifts.trai.qr = p.url;
-      if (p.slot === "qr-gai") W.gifts.gai.qr = p.url;
-    });
-  }
-  try { applyRemotePhotos(JSON.parse(localStorage.getItem(PKEY) || "[]")); } catch (e) {}
+  const photos = W.photos && W.photos.length ? W.photos : ["assets/photos/1.jpg"];
   const thumbsHtml = () => photos.slice(0, 4).map((p, i) => `<button class="thumb${i === 0 ? " on" : ""}" data-i="${i}">${photo(p, "", i)}</button>`).join("");
 
   /* ---------- Các trang ---------- */
@@ -411,25 +398,6 @@
     img.src = photos[+t.dataset.i];
     $("#albumMain").dataset.i = t.dataset.i;
   });
-  if (W.endpoint) {
-    fetch(W.endpoint + (W.endpoint.includes("?") ? "&" : "?") + "action=photos")
-      .then((r) => r.json())
-      .then((d) => {
-        const list = (d && d.photos) || [];
-        if (JSON.stringify(list) === localStorage.getItem(PKEY)) return;
-        localStorage.setItem(PKEY, JSON.stringify(list));
-        photos = W.photos && W.photos.length ? W.photos : ["assets/photos/1.jpg"];
-        applyRemotePhotos(list);
-        $$('img[data-pi]').forEach((img) => {
-          if (img.closest("#albumThumbs")) return;
-          img.parentNode.classList.remove("ph-empty");
-          img.src = photos[+img.dataset.pi] || photos[0];
-        });
-        $("#albumThumbs").innerHTML = thumbsHtml();
-        $("#albumMain").dataset.i = 0;
-      })
-      .catch(() => {});
-  }
   function lightbox(start) {
     let i = start || 0;
     const lb = document.createElement("div");
@@ -566,4 +534,4 @@
       $("#shell").appendChild(m);
     })
   );
-})();
+});
