@@ -1,0 +1,333 @@
+(function () {
+  const W = window.WEDDING;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const KEY = "wedding_guests_v1", SKEY = "wedding_settings_v1", RKEY = "wedding_responses_v1";
+  let guests = JSON.parse(localStorage.getItem(KEY) || "[]");
+  let settings = Object.assign(
+    {
+      base: "",
+      key: "",
+      msg: `Thân gửi {ten},\nChúng mình là ${W.groom.name} & ${W.bride.name}. Chúng mình sắp về chung một nhà và rất mong {ten} đến chung vui cùng gia đình.\nThiệp mời của {ten} ở đây nhé: {link}`,
+    },
+    JSON.parse(localStorage.getItem(SKEY) || "{}")
+  );
+  let resp = JSON.parse(localStorage.getItem(RKEY) || '{"rsvps":[],"wishes":[]}');
+
+  $("#hdrNames").innerHTML = `${esc(W.groom.name)} <span>&amp;</span> ${esc(W.bride.name)}`;
+
+  const save = () => localStorage.setItem(KEY, JSON.stringify(guests));
+  const newId = () => Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
+
+  function baseUrl() {
+    if (settings.base.trim()) return settings.base.trim();
+    const u = new URL(location.href);
+    u.search = ""; u.hash = "";
+    u.pathname = u.pathname.replace(/admin\.html$/, "index.html").replace(/\/$/, "/index.html");
+    return u.toString();
+  }
+  const linkOf = (g) => GuestLink.build(baseUrl(), g);
+  const messageOf = (g) => settings.msg.replaceAll("{ten}", g.display).replaceAll("{link}", linkOf(g));
+
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+  async function copy(text, msg = "Đã sao chép") {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+    }
+    toast(msg);
+  }
+
+  /* ---------- Phản hồi ---------- */
+  function responseOf(g) {
+    const list = resp.rsvps.filter((r) => (r.guestId && r.guestId === g.id) || (!r.guestId && r.name && r.name.trim().toLowerCase() === g.display.trim().toLowerCase()));
+    return list.length ? list[list.length - 1] : null;
+  }
+
+  /* ---------- Form ---------- */
+  const form = $("#guestForm");
+  let displayTouched = false;
+  function composeDisplay() {
+    const parts = [form.prefix.value, form.gname.value.trim(), form.plus.value].filter(Boolean);
+    return parts.join(" ").replace(/\s+/g, " ");
+  }
+  ["prefix", "gname", "plus"].forEach((n) =>
+    form[n].addEventListener("input", () => { if (!displayTouched) form.display.value = composeDisplay(); })
+  );
+  form.display.addEventListener("input", () => (displayTouched = form.display.value.trim() !== ""));
+
+  function resetForm() {
+    const side = form.side.value, group = form.group.value;
+    form.reset();
+    form.gid.value = "";
+    form.side.value = side;
+    form.group.value = group;
+    displayTouched = false;
+    $("#formTitle").textContent = "Thêm khách mời";
+    $("#btnSave").textContent = "Thêm & tạo link";
+    $("#btnCancel").hidden = true;
+  }
+  $("#btnCancel").onclick = resetForm;
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const data = {
+      prefix: form.prefix.value,
+      name: form.gname.value.trim(),
+      plus: form.plus.value,
+      display: (form.display.value.trim() || composeDisplay()).trim(),
+      side: form.side.value,
+      group: form.group.value.trim(),
+      note: form.note.value.trim(),
+    };
+    if (!data.display) return;
+    if (form.gid.value) {
+      const g = guests.find((x) => x.id === form.gid.value);
+      Object.assign(g, data);
+      toast("Đã cập nhật. Link của khách đã đổi theo tên mới.");
+      save(); render(); resetForm();
+    } else {
+      const g = { id: newId(), ...data, sent: false, createdAt: Date.now() };
+      guests.unshift(g);
+      save(); render(); resetForm();
+      openShare(g);
+    }
+  });
+
+  function editGuest(g) {
+    form.gid.value = g.id;
+    form.prefix.value = g.prefix || "";
+    form.gname.value = g.name || g.display;
+    form.plus.value = g.plus || "";
+    form.display.value = g.display;
+    form.side.value = g.side;
+    form.group.value = g.group || "";
+    form.note.value = g.note || "";
+    displayTouched = true;
+    $("#formTitle").textContent = "Sửa khách mời";
+    $("#btnSave").textContent = "Lưu thay đổi";
+    $("#btnCancel").hidden = false;
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+    form.gname.focus();
+  }
+
+  $("#btnBulk").onclick = () => {
+    const lines = $("#bulkText").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (!lines.length) return;
+    const now = Date.now();
+    lines.reverse().forEach((line, i) =>
+      guests.unshift({ id: newId() + i, prefix: "", name: line, plus: "", display: line, side: form.side.value, group: form.group.value.trim(), note: "", sent: false, createdAt: now + i })
+    );
+    save(); render();
+    $("#bulkText").value = "";
+    toast(`Đã thêm ${lines.length} khách mời`);
+  };
+
+  /* ---------- Danh sách ---------- */
+  function filtered() {
+    const q = $("#q").value.trim().toLowerCase();
+    const fs = $("#fSide").value, fg = $("#fGroup").value, st = $("#fStatus").value;
+    return guests.filter((g) => {
+      if (fs && g.side !== fs) return false;
+      if (fg && (g.group || "") !== fg) return false;
+      if (q && ![g.display, g.group, g.note].join(" ").toLowerCase().includes(q)) return false;
+      const r = responseOf(g);
+      if (st === "sent" && !g.sent) return false;
+      if (st === "unsent" && g.sent) return false;
+      if (st === "yes" && !(r && r.attend === "yes")) return false;
+      if (st === "no" && !(r && r.attend === "no")) return false;
+      if (st === "none" && r) return false;
+      return true;
+    });
+  }
+
+  function render() {
+    const groups = [...new Set(guests.map((g) => g.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "vi"));
+    const fg = $("#fGroup").value;
+    $("#fGroup").innerHTML = `<option value="">Mọi nhóm</option>` + groups.map((g) => `<option ${g === fg ? "selected" : ""}>${esc(g)}</option>`).join("");
+    $("#groupList").innerHTML = groups.map((g) => `<option value="${esc(g)}">`).join("");
+
+    const list = filtered();
+    $("#tbody").innerHTML = list
+      .map((g, i) => {
+        const r = responseOf(g);
+        const badge = r
+          ? r.attend === "yes"
+            ? `<span class="badge yes" title="${esc(r.message || "")}">Tham dự · ${esc(r.count || 1)} người</span>`
+            : `<span class="badge no" title="${esc(r.message || "")}">Vắng</span>`
+          : `<span class="badge">—</span>`;
+        return `<tr data-id="${g.id}">
+          <td class="num">${i + 1}</td>
+          <td><b>${esc(g.display)}</b>${g.note ? `<small>${esc(g.note)}</small>` : ""}${r && r.message ? `<small class="msg">“${esc(r.message)}”</small>` : ""}</td>
+          <td><span class="side ${g.side}">${g.side === "gai" ? "Nhà gái" : "Nhà trai"}</span></td>
+          <td>${esc(g.group || "")}</td>
+          <td><input type="checkbox" data-act="sent" ${g.sent ? "checked" : ""} aria-label="Đã gửi" /></td>
+          <td>${badge}</td>
+          <td class="acts">
+            <button class="btn sm" data-act="share">Gửi</button>
+            <button class="icon" data-act="copy" title="Sao chép link">🔗</button>
+            <button class="icon" data-act="edit" title="Sửa">✎</button>
+            <button class="icon" data-act="del" title="Xoá">✕</button>
+          </td>
+        </tr>`;
+      })
+      .join("");
+    $("#empty").hidden = guests.length > 0;
+    renderStats();
+    renderWishes();
+  }
+
+  function renderStats() {
+    const count = (fn) => guests.filter(fn).length;
+    const rs = guests.map(responseOf);
+    const yes = rs.filter((r) => r && r.attend === "yes");
+    const people = yes.reduce((s, r) => s + (+r.count || 1), 0);
+    const cards = [
+      ["Khách mời", guests.length, `Trai ${count((g) => g.side === "trai")} · Gái ${count((g) => g.side === "gai")}`],
+      ["Đã gửi thiệp", count((g) => g.sent), `${guests.length - count((g) => g.sent)} chưa gửi`],
+      ["Sẽ tham dự", yes.length, `Khoảng ${people} người`],
+      ["Xin vắng", rs.filter((r) => r && r.attend === "no").length, `${rs.filter((r) => !r).length} chưa phản hồi`],
+    ];
+    $("#stats").innerHTML = cards.map(([l, v, s]) => `<div class="stat"><span>${l}</span><b>${v}</b><small>${s}</small></div>`).join("");
+  }
+
+  function renderWishes() {
+    const unmatched = resp.rsvps.filter((r) => !guests.some((g) => responseOf(g) === r));
+    const has = resp.wishes.length || unmatched.length;
+    $("#wishesPanel").hidden = !has;
+    if (!has) return;
+    $("#wishList").innerHTML =
+      resp.wishes.slice().reverse().map((w) => `<div class="wish"><p>${esc(w.message)}</p><span>— ${esc(w.name)}</span></div>`).join("") +
+      (unmatched.length
+        ? `<h3>Phản hồi từ người không có trong danh sách</h3>` +
+          unmatched.map((r) => `<div class="wish"><p>${r.attend === "yes" ? `Tham dự · ${esc(r.count)} người` : "Xin vắng"}${r.message ? ` — “${esc(r.message)}”` : ""}</p><span>— ${esc(r.name)}</span></div>`).join("")
+        : "");
+  }
+
+  ["q", "fSide", "fGroup", "fStatus"].forEach((id) => $("#" + id).addEventListener("input", render));
+
+  $("#tbody").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b) return;
+    const g = guests.find((x) => x.id === b.closest("tr").dataset.id);
+    const act = b.dataset.act;
+    if (act === "sent") { g.sent = b.checked; save(); renderStats(); }
+    if (act === "share") openShare(g);
+    if (act === "copy") copy(linkOf(g), "Đã sao chép link thiệp");
+    if (act === "edit") editGuest(g);
+    if (act === "del" && confirm(`Xoá "${g.display}" khỏi danh sách?`)) {
+      guests = guests.filter((x) => x !== g);
+      save(); render();
+    }
+  });
+
+  /* ---------- Gửi thiệp ---------- */
+  let sharing = null;
+  function openShare(g) {
+    sharing = g;
+    $("#shareTitle").textContent = `Gửi thiệp cho ${g.display}`;
+    $("#shareLink").value = linkOf(g);
+    $("#shareMsg").value = messageOf(g);
+    $("#shareOpen").href = linkOf(g);
+    $("#shareSent").checked = !!g.sent;
+    $("#btnNativeShare").hidden = !navigator.share;
+    $("#dlgShare").showModal();
+  }
+  $("#dlgShare").addEventListener("click", (e) => {
+    const c = e.target.closest("[data-copy]");
+    if (!c) return;
+    copy($("#" + c.dataset.copy).value);
+    if (sharing && !sharing.sent) { sharing.sent = true; $("#shareSent").checked = true; save(); render(); }
+  });
+  $("#shareSent").onchange = (e) => { if (sharing) { sharing.sent = e.target.checked; save(); render(); } };
+  $("#btnNativeShare").onclick = () => {
+    navigator.share({ title: `Thiệp cưới ${W.groom.name} & ${W.bride.name}`, text: $("#shareMsg").value }).then(() => {
+      if (sharing) { sharing.sent = true; $("#shareSent").checked = true; save(); render(); }
+    }).catch(() => {});
+  };
+
+  /* ---------- Cài đặt ---------- */
+  $("#btnSettings").onclick = () => {
+    $("#setBase").value = settings.base;
+    $("#setMsg").value = settings.msg;
+    $("#setKey").value = settings.key;
+    $("#dlgSettings").showModal();
+  };
+  $("#dlgSettings").addEventListener("close", () => {
+    if ($("#dlgSettings").returnValue !== "save") return;
+    settings.base = $("#setBase").value.trim();
+    settings.msg = $("#setMsg").value || settings.msg;
+    settings.key = $("#setKey").value.trim();
+    localStorage.setItem(SKEY, JSON.stringify(settings));
+    toast("Đã lưu cài đặt");
+  });
+
+  /* ---------- Đồng bộ phản hồi ---------- */
+  $("#btnSync").onclick = async () => {
+    if (!W.endpoint) return toast("Chưa có endpoint trong js/config.js (xem README)");
+    if (!settings.key) { toast("Nhập Mã quản trị trong Cài đặt trước nhé"); return $("#btnSettings").click(); }
+    const b = $("#btnSync");
+    b.disabled = true; b.textContent = "Đang tải...";
+    try {
+      const url = W.endpoint + (W.endpoint.includes("?") ? "&" : "?") + "action=all&key=" + encodeURIComponent(settings.key);
+      const d = await (await fetch(url)).json();
+      if (d.error) throw new Error(d.error);
+      resp = { rsvps: d.rsvps || [], wishes: d.wishes || [] };
+      localStorage.setItem(RKEY, JSON.stringify(resp));
+      render();
+      toast(`Đã tải ${resp.rsvps.length} phản hồi, ${resp.wishes.length} lời chúc`);
+    } catch (e) {
+      toast("Không tải được: " + (e.message || "lỗi mạng"));
+    }
+    b.disabled = false; b.textContent = "↻ Tải phản hồi";
+  };
+
+  /* ---------- Xuất / nhập ---------- */
+  function download(name, content, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([content], { type }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const stamp = () => new Date().toISOString().slice(0, 10);
+  $("#btnExport").onclick = () => download(`khach-moi-${stamp()}.json`, JSON.stringify({ guests, settings: { ...settings, key: "" } }, null, 2), "application/json");
+  $("#btnExportCsv").onclick = () => {
+    const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [["STT", "Tên hiển thị", "Bên", "Nhóm", "Ghi chú", "Đã gửi", "Phản hồi", "Số người", "Lời nhắn", "Link thiệp"]];
+    guests.forEach((g, i) => {
+      const r = responseOf(g);
+      rows.push([i + 1, g.display, g.side === "gai" ? "Nhà gái" : "Nhà trai", g.group, g.note, g.sent ? "x" : "",
+        r ? (r.attend === "yes" ? "Tham dự" : "Vắng") : "", r && r.attend === "yes" ? r.count : "", r ? r.message : "", linkOf(g)]);
+    });
+    download(`khach-moi-${stamp()}.csv`, "﻿" + rows.map((r) => r.map(q).join(",")).join("\r\n"), "text/csv;charset=utf-8");
+  };
+  $("#fileImport").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const d = JSON.parse(await file.text());
+      const list = Array.isArray(d) ? d : d.guests;
+      if (!Array.isArray(list)) throw new Error();
+      if (guests.length && !confirm(`Thay danh sách hiện tại (${guests.length} khách) bằng ${list.length} khách trong file?`)) return;
+      guests = list;
+      if (d.settings) { settings = { ...settings, ...d.settings, key: settings.key }; localStorage.setItem(SKEY, JSON.stringify(settings)); }
+      save(); render();
+      toast(`Đã khôi phục ${list.length} khách mời`);
+    } catch (err) {
+      toast("File không hợp lệ");
+    }
+    e.target.value = "";
+  };
+
+  render();
+})();
