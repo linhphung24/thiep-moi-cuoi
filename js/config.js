@@ -91,5 +91,5 @@ window.WEDDING = {
 
   // Link Google Apps Script để nhận Xác nhận tham dự & Lời chúc (xem README.md).
   // Để "" thì thiệp vẫn chạy, chỉ là phản hồi không được lưu lại.
-  endpoint: "https://script.google.com/macros/s/AKfycbwTa82cVTUCOBeWNniffltRpprNO4hsKlsKZQqk-NPAUORMDLPENl_OLh230KG7JDG_ow/exec",
+  endpoint: "https://script.google.com/macros/s/AKfycbwjQUj7O5ew8KWQU0zrOXFe8it0q6I51E29QZt66bU-4XswinKNvtHNj3U5wJbQuK9cww/exec",
 };

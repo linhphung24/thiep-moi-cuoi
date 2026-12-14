@@ -318,7 +318,7 @@
         const d = await (await fetch(api("action=photos"))).json();
         photos = (d && d.photos) || [];
       } catch (e) {
-        if (!quiet) toast("Không tải được danh sách ảnh");
+        toast("Không kết nối được Apps Script: kiểm tra triển khai đã chọn quyền truy cập \"Bất kỳ ai\" và là Phiên bản mới");
       }
     }
     renderPhotos();
