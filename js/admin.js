@@ -269,6 +269,7 @@
     settings.key = $("#setKey").value.trim();
     localStorage.setItem(SKEY, JSON.stringify(settings));
     toast("Đã lưu cài đặt");
+    renderPhotos();
   });
 
   /* ---------- Đồng bộ phản hồi ---------- */
@@ -290,6 +291,149 @@
     }
     b.disabled = false; b.textContent = "↻ Tải phản hồi";
   };
+
+  /* ---------- Ảnh trên thiệp ---------- */
+  let photos = []; // [{ slot, url }] lấy từ sheet "Anh"
+  const QR_SLOTS = [
+    { slot: "qr-trai", name: "QR · Nhà trai", def: W.gifts.trai.qr },
+    { slot: "qr-gai", name: "QR · Nhà gái", def: W.gifts.gai.qr },
+  ];
+  const urlOf = (slot) => (photos.find((p) => p.slot === slot) || {}).url;
+  const albumOf = () => photos.filter((p) => p.slot.startsWith("album:"));
+  const newSlot = () => "album:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const imgTag = (u) => (u ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()" />` : "");
+  const api = (q) => W.endpoint + (W.endpoint.includes("?") ? "&" : "?") + q;
+
+  async function postPhoto(data) {
+    // text/plain để trình duyệt không gửi preflight CORS (Apps Script không hỗ trợ)
+    const r = await fetch(W.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ ...data, key: settings.key }) });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || "Lỗi máy chủ");
+    return d;
+  }
+
+  async function loadPhotos(quiet) {
+    if (W.endpoint) {
+      try {
+        const d = await (await fetch(api("action=photos"))).json();
+        photos = (d && d.photos) || [];
+      } catch (e) {
+        if (!quiet) toast("Không tải được danh sách ảnh");
+      }
+    }
+    renderPhotos();
+  }
+
+  function renderPhotos() {
+    const ready = W.endpoint && settings.key;
+    $("#btnAddPhotos").disabled = !ready;
+    const need = !W.endpoint
+      ? "Cần cài Google Apps Script và điền endpoint trong js/config.js (xem README) để đổi ảnh."
+      : !settings.key ? "Nhập Mã quản trị trong Cài đặt để đổi ảnh." : "";
+    const album = albumOf();
+    const slot = (key, name, url, tag, on, acts, sq) => `
+      <div class="slot" data-slot="${esc(key)}">
+        <div class="pv${sq ? " sq" : ""}">${imgTag(url)}<span class="tag${on ? " on" : ""}">${tag}</span></div>
+        <div class="nm">${esc(name)}</div>
+        ${ready && acts ? `<div class="acts">${acts}</div>` : ""}
+      </div>`;
+    const btn = (a, label, title, ghost = true) => `<button class="btn ${ghost ? "ghost " : ""}sm" data-a="${a}" title="${title}">${label}</button>`;
+
+    $("#albumSlots").innerHTML =
+      (need ? `<p class="empty">${need}</p>` : "") +
+      (album.length
+        ? album.map((p, i) => slot(p.slot, i === 0 ? "Save the date" : `Ảnh ${i + 1}`, p.url, i + 1, true,
+            btn("up", "Đổi", "Thay ảnh này", false) +
+            (i > 0 ? btn("left", "‹", "Lên trước") : "") +
+            (i < album.length - 1 ? btn("right", "›", "Xuống sau") : "") +
+            btn("del", "✕", "Xoá ảnh này"))).join("")
+        : W.photos.map((u, i) => slot("", i === 0 ? "Save the date" : `Ảnh ${i + 1}`, u, "Mặc định", false, "")).join("") +
+          (need ? "" : `<p class="empty">Đang dùng ảnh mặc định trong js/config.js. Bấm <b>＋ Thêm ảnh album</b>: khi đã có ảnh tải lên, thiệp sẽ chỉ dùng các ảnh đó.</p>`));
+
+    $("#qrSlots").innerHTML = QR_SLOTS.map((q) => {
+      const u = urlOf(q.slot);
+      return slot(q.slot, q.name, u || q.def, u ? "Đã đổi" : q.def ? "Mặc định" : "Chưa có", !!u,
+        btn("up", u || q.def ? "Đổi" : "Tải lên", "Chọn ảnh QR", false) + (u ? btn("del", "↺", "Quay về mặc định") : ""), true);
+    }).join("");
+  }
+
+  // Thu nhỏ ảnh trước khi tải lên cho nhanh và nhẹ → { mime, data(base64) }
+  function shrink(file, max, mime) {
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.round(im.naturalWidth * k);
+        c.height = Math.round(im.naturalHeight * k);
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(im.src);
+        res({ mime, data: c.toDataURL(mime, 0.86).split(",")[1] });
+      };
+      im.onerror = () => rej(new Error("Không đọc được file ảnh này (thử ảnh JPG/PNG)"));
+      im.src = URL.createObjectURL(file);
+    });
+  }
+  async function upload(slot, file) {
+    const qr = slot.startsWith("qr-");
+    const img = await shrink(file, qr ? 1000 : 1800, qr ? "image/png" : "image/jpeg");
+    return postPhoto({ type: "uploadPhoto", slot, ...img });
+  }
+
+  let pickSlot = null;
+  async function onSlot(e) {
+    const b = e.target.closest("[data-a]");
+    if (!b) return;
+    const card = b.closest(".slot"), key = card.dataset.slot, a = b.dataset.a;
+    if (a === "up") { pickSlot = key; return $("#photoFile").click(); }
+    let data = null;
+    if (a === "del" && confirm(key.startsWith("qr-") ? "Quay về mã QR mặc định?" : "Xoá ảnh này khỏi album?")) data = { type: "deletePhoto", slot: key };
+    if (a === "left" || a === "right") {
+      const slots = albumOf().map((p) => p.slot), i = slots.indexOf(key), j = i + (a === "left" ? -1 : 1);
+      [slots[i], slots[j]] = [slots[j], slots[i]];
+      data = { type: "orderPhotos", slots };
+    }
+    if (!data) return;
+    card.classList.add("busy");
+    try { await postPhoto(data); await loadPhotos(); }
+    catch (err) { toast(err.message); card.classList.remove("busy"); }
+  }
+  $("#albumSlots").onclick = onSlot;
+  $("#qrSlots").onclick = onSlot;
+
+  $("#photoFile").onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f || !pickSlot) return;
+    const card = $(`.slot[data-slot="${pickSlot}"]`);
+    card && card.classList.add("busy");
+    toast("Đang tải ảnh lên...");
+    try { await upload(pickSlot, f); toast("Đã đổi ảnh ✓"); await loadPhotos(); }
+    catch (err) { toast(err.message); card && card.classList.remove("busy"); }
+  };
+
+  $("#btnAddPhotos").onclick = () => $("#photoFiles").click();
+  $("#photoFiles").onchange = async (e) => {
+    const files = [...e.target.files];
+    e.target.value = "";
+    if (!files.length) return;
+    const b = $("#btnAddPhotos");
+    b.disabled = true;
+    let n = 0;
+    for (const f of files) {
+      b.textContent = `Đang tải ${n + 1}/${files.length}...`;
+      try { await upload(newSlot(), f); n++; }
+      catch (err) { toast(`${f.name}: ${err.message}`); }
+    }
+    b.textContent = "＋ Thêm ảnh album";
+    b.disabled = false;
+    if (n) toast(`Đã thêm ${n} ảnh vào album ✓`);
+    await loadPhotos();
+  };
+  $("#btnLoadPhotos").onclick = () => loadPhotos().then(() => toast("Đã tải lại ảnh"));
 
   /* ---------- Xuất / nhập ---------- */
   function download(name, content, type) {
@@ -330,4 +474,5 @@
   };
 
   render();
+  loadPhotos(true);
 })();

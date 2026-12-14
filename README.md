@@ -7,13 +7,15 @@
 | `js/config.js` | **Toàn bộ thông tin cưới** (ngày giờ, địa điểm, bố mẹ, tài khoản mừng cưới...) |
 | `assets/photos/` | Ảnh cưới (`1.jpg` … `5.jpg`) |
 | `assets/music.mp3` | Nhạc nền (không bắt buộc) |
-| `google-apps-script/Code.gs` | Lưu xác nhận tham dự và lời chúc vào Google Sheet (không bắt buộc) |
+| `google-apps-script/Code.gs` | Lưu xác nhận tham dự, lời chúc và ảnh tải lên từ trang admin (không bắt buộc) |
 
 ## 1. Điền thông tin
 
 Mở `js/config.js` và sửa những dòng có ghi `// SỬA`: họ tên đầy đủ, bố mẹ hai bên, ngày giờ lễ và tiệc của từng bên, địa chỉ, link Google Maps, tài khoản ngân hàng. Ảnh QR chuyển khoản thì để vào `assets/` rồi ghi đường dẫn vào ô `qr`.
 
 Ảnh cưới: chép vào `assets/photos/` và liệt kê trong `photos`. Ảnh đầu tiên dùng cho trang *Save the date* và làm ảnh xem trước khi gửi link qua Zalo hay Messenger. Ảnh nào thiếu thì thiệp hiện hình minh hoạ thay vào.
+
+Nếu đã làm bước 5 thì không cần sửa code: vào `admin.html`, kéo xuống mục **Ảnh trên thiệp** để tải ảnh lên hoặc đổi ảnh (xem mục 6).
 
 ## 2. Xem thử trên máy
 
@@ -55,6 +57,23 @@ Nếu chưa làm bước này, khách vẫn bấm gửi xác nhận và lời ch
 5. Ở `admin.html → Cài đặt`, nhập mã `ADMIN_KEY`, sau đó bấm **↻ Tải phản hồi**. Cột *Phản hồi* sẽ hiện ai sẽ tham dự, đi mấy người và lời nhắn.
 
 Trong sheet `LoiChuc`, đánh `x` vào cột **Ẩn** để ẩn một lời chúc khỏi thiệp.
+
+## 6. Tự đổi ảnh trên trang admin
+
+Sau khi làm xong bước 5, bạn đổi ảnh album và mã QR mừng cưới ngay trên `admin.html`, mục **Ảnh trên thiệp**:
+
+- **＋ Thêm ảnh album**: chọn một hoặc nhiều ảnh từ máy hay điện thoại. Ảnh được tự thu nhỏ rồi lưu vào Google Drive, trong thư mục *Thiệp cưới – Ảnh*. Khi đã có ít nhất 1 ảnh tải lên, thiệp chỉ dùng các ảnh này thay cho danh sách `photos` trong `js/config.js`.
+- **Đổi**: thay một ảnh. **‹ ›**: đổi thứ tự (ảnh số 1 hiện ở trang *Save the date*). **✕**: xoá ảnh.
+- **QR · Nhà trai / Nhà gái**: tải ảnh mã QR chuyển khoản. Bấm **↺** để quay về ảnh `qr` trong `js/config.js`.
+
+Lần đầu dùng phần ảnh, bạn phải cấp thêm quyền Google Drive cho script:
+
+1. Dán bản `Code.gs` mới vào Apps Script. Đảm bảo `ADMIN_KEY` đã được đổi khỏi mã mặc định, vì nếu chưa đổi thì script sẽ từ chối đổi ảnh.
+2. Ở thanh trên cùng chọn hàm **setup**, bấm **▶ Chạy** rồi cấp quyền.
+3. **Triển khai → Quản lý triển khai → Sửa → Phiên bản mới**.
+4. Ở `admin.html → Cài đặt`, nhập đúng `ADMIN_KEY`.
+
+> Ảnh xem trước khi gửi link qua Zalo hay Messenger (`og:image` trong `index.html`) vẫn lấy từ `assets/photos/1.jpg`, vì Zalo và Messenger không chạy JavaScript nên không thấy ảnh đổi trên admin. Muốn đổi ảnh xem trước thì thay file này.
 
 Mỗi lần sửa `Code.gs`, bạn phải vào **Triển khai → Quản lý triển khai → Sửa → Phiên bản mới** thì thay đổi mới có hiệu lực.
 

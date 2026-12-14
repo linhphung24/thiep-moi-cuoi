@@ -115,6 +115,22 @@
     <div id="wishList" class="wish-list"></div>
   </section>
 
+  <section class="panel photos" id="photosPanel">
+    <div class="panel-head">
+      <h2>Ảnh trên thiệp</h2>
+      <div class="form-actions">
+        <button class="btn sm" id="btnAddPhotos">＋ Thêm ảnh album</button>
+        <button class="btn ghost sm" id="btnLoadPhotos">↻ Tải lại</button>
+      </div>
+    </div>
+    <p class="hint" id="photosHint">Ảnh tải lên được tự thu nhỏ rồi lưu vào Google Drive (thư mục <i>Thiệp cưới – Ảnh</i>). Khách mở thiệp sẽ thấy ảnh mới ngay, không cần sửa code. Ảnh số 1 dùng cho trang <i>Save the date</i>. Chọn được nhiều ảnh cùng lúc, dùng ‹ › để đổi thứ tự.</p>
+    <div class="slots" id="albumSlots"></div>
+    <h3>Mã QR mừng cưới</h3>
+    <div class="slots" id="qrSlots"></div>
+    <input type="file" id="photoFiles" accept="image/*" multiple hidden />
+    <input type="file" id="photoFile" accept="image/*" hidden />
+  </section>
+
   <dialog id="dlgSettings">
     <form method="dialog" class="dlg">
       <h2>Cài đặt</h2>

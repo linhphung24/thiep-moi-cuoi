@@ -20,10 +20,10 @@ window.WEDDING = {
     trai: {
       ceremony: {
         title: "Lễ thành hôn",
-        datetime: "2027-01-17T09:00",                       // SỬA
-        lunar: "Nhằm ngày 10 tháng 12 năm Bính Ngọ",         // SỬA
+        datetime: "2027-01-03T11:00",                       // SỬA
+        lunar: "Nhằm ngày 26 tháng 11 năm Bính Ngọ",         // SỬA
         place: "Tư gia nhà trai",
-        address: "Số 1 phố ABC, Quận XYZ, Hà Nội",           // SỬA
+        address: "Trung tâm văn hóa Ngũ Hiệp",           // SỬA
         map: "https://maps.google.com/?q=Hà+Nội",            // SỬA: link Google Maps
       },
       party: {
@@ -91,5 +91,5 @@ window.WEDDING = {
 
   // Link Google Apps Script để nhận Xác nhận tham dự & Lời chúc (xem README.md).
   // Để "" thì thiệp vẫn chạy, chỉ là phản hồi không được lưu lại.
-  endpoint: "",
+  endpoint: "https://script.google.com/macros/s/AKfycbwTa82cVTUCOBeWNniffltRpprNO4hsKlsKZQqk-NPAUORMDLPENl_OLh230KG7JDG_ow/exec",
 };
