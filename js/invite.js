@@ -177,18 +177,6 @@ WeddingRemote.load().then(function () {
         </div>`,
     },
     {
-      title: "Trang phục",
-      html: () => `<div class="pg center">
-          <h2 class="title rv">Trang phục dự tiệc</h2>
-          <p class="subtitle rv">Một vài sắc màu gợi ý để chúng ta<br/>có những bộ ảnh thật đẹp cùng nhau.</p>
-          <p class="hy rv">囍</p>
-          <p class="eyebrow rv underline">Gợi ý sắc màu</p>
-          <div class="swatches rv">${W.dressColors.map((c) => `<span style="background:${esc(c)}"></span>`).join("")}</div>
-          <p class="subtitle rv">Bạn cứ chọn trang phục khiến mình<br/>thoải mái và tự tin nhất nhé!</p>
-          <div class="dress-art rv">${Art.couple()}</div>
-        </div>`,
-    },
-    {
       title: "Lời chúc",
       html: () => `<div class="pg center">
           <h2 class="title rv">Lời chúc dành cho<br/>hai đứa mình</h2>
@@ -220,18 +208,6 @@ WeddingRemote.load().then(function () {
             <button class="btn-red" type="submit">Gửi hồi đáp</button>
           </form>
           <div class="rsvp-art rv">${Art.couple()}</div>
-        </div>`,
-    },
-    {
-      title: "Quà mừng",
-      html: () => `<div class="pg center">
-          <h2 class="title rv">Quà mừng cưới</h2>
-          <p class="subtitle rv">Thông tin nhận quà mừng của hai gia đình.</p>
-          <div class="gifts rv">
-            <button class="gift" data-gift="trai"><span class="eyebrow underline">Nhà trai</span>${Art.envelope(true)}</button>
-            <button class="gift" data-gift="gai"><span class="eyebrow underline">Nhà gái</span>${Art.envelope(false)}</button>
-          </div>
-          <p class="muted rv">Chạm vào phong bao để xem thông tin</p>
         </div>`,
     },
     {
@@ -510,28 +486,4 @@ WeddingRemote.load().then(function () {
     }
     busy(wishForm, false);
   });
-
-  /* ---------- Quà mừng ---------- */
-  $$(".gift").forEach((g) =>
-    g.addEventListener("click", () => {
-      const s = g.dataset.gift, info = W.gifts[s];
-      const m = document.createElement("div");
-      m.className = "modal";
-      m.innerHTML = `<div class="modal-card paper">
-        <button class="lb-close dark" aria-label="Đóng">×</button>
-        <p class="eyebrow">${s === "trai" ? "Nhà trai" : "Nhà gái"}</p>
-        ${info.qr ? `<img class="qr" src="${esc(info.qr)}" alt="Mã QR chuyển khoản" />` : `<p class="hy big">囍</p>`}
-        <p class="bank">${esc(info.bank)}</p>
-        <p class="acc">${esc(info.account)}</p>
-        <p class="owner">${esc(info.owner)}</p>
-        <button class="btn-red" data-copy="${esc(info.account)}">Sao chép số tài khoản</button>
-      </div>`;
-      m.addEventListener("click", (e) => {
-        if (e.target === m || e.target.closest(".lb-close")) m.remove();
-        const c = e.target.closest("[data-copy]");
-        if (c) navigator.clipboard.writeText(c.dataset.copy).then(() => toast("Đã sao chép số tài khoản"));
-      });
-      $("#shell").appendChild(m);
-    })
-  );
 });

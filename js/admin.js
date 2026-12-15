@@ -319,10 +319,6 @@
     { path: `events.${s}.party.address`, label: "Địa chỉ" },
     { path: `events.${s}.party.map`, label: "Link Google Maps", type: "url" },
     { path: `events.${s}.schedule`, label: "Lịch trình (mỗi dòng: giờ + nội dung, VD: 09:00 Đón khách)", type: "schedule" },
-    { h: "Quà mừng" },
-    { path: `gifts.${s}.bank`, label: "Ngân hàng" },
-    { path: `gifts.${s}.account`, label: "Số tài khoản" },
-    { path: `gifts.${s}.owner`, label: "Chủ tài khoản" },
   ];
   const CONTENT = [
     { title: "Cô dâu & chú rể", fields: [
@@ -331,7 +327,6 @@
       { path: "bride.name", label: "Tên cô dâu (hiện trên bìa)" },
       { path: "bride.fullName", label: "Họ tên đầy đủ cô dâu" },
       { path: "nameOrder", label: "Thứ tự tên trên thiệp", type: "select", options: [["groom-first", "Chú rể trước"], ["bride-first", "Cô dâu trước"]] },
-      { path: "dressColors", label: "Màu trang phục gợi ý (mã màu, cách nhau dấu phẩy)", type: "colors" },
     ] },
     { title: SIDE_NAME.trai, fields: sideFields("trai") },
     { title: SIDE_NAME.gai, fields: sideFields("gai") },
@@ -384,9 +379,6 @@
       if (f.type === "datetime-local") v = v.slice(0, 16);
       setPath(cfg, f.path, v);
     }
-    // Ảnh QR được quản lý ở mục Ảnh: giữ giá trị mặc định trong config.js
-    cfg.gifts.trai.qr = WeddingRemote.DEFAULTS.gifts.trai.qr;
-    cfg.gifts.gai.qr = WeddingRemote.DEFAULTS.gifts.gai.qr;
     return cfg;
   }
 
@@ -417,10 +409,6 @@
 
   /* ---------- Ảnh trên thiệp ---------- */
   let photos = []; // [{ slot, url }] lấy từ sheet "Anh"
-  const QR_SLOTS = [
-    { slot: "qr-trai", name: "QR · Nhà trai", def: WeddingRemote.DEFAULTS.gifts.trai.qr },
-    { slot: "qr-gai", name: "QR · Nhà gái", def: WeddingRemote.DEFAULTS.gifts.gai.qr },
-  ];
   const urlOf = (slot) => (photos.find((p) => p.slot === slot) || {}).url;
   const albumOf = () => photos.filter((p) => p.slot.startsWith("album:"));
   const newSlot = () => "album:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -478,11 +466,6 @@
         : WeddingRemote.DEFAULTS.photos.map((u, i) => slot("", i === 0 ? "Save the date" : `Ảnh ${i + 1}`, u, "Mặc định", false, "")).join("") +
           (need ? "" : `<p class="empty">Đang dùng ảnh mặc định trong js/config.js. Bấm <b>＋ Thêm ảnh album</b>: khi đã có ảnh tải lên, thiệp sẽ chỉ dùng các ảnh đó.</p>`));
 
-    $("#qrSlots").innerHTML = QR_SLOTS.map((q) => {
-      const u = urlOf(q.slot);
-      return slot(q.slot, q.name, u || q.def, u ? "Đã đổi" : q.def ? "Mặc định" : "Chưa có", !!u,
-        btn("up", u || q.def ? "Đổi" : "Tải lên", "Chọn ảnh QR", false) + (u ? btn("del", "↺", "Quay về mặc định") : ""), true);
-    }).join("");
   }
 
   // Thu nhỏ ảnh trước khi tải lên cho nhanh và nhẹ → { mime, data(base64) }
@@ -530,7 +513,6 @@
     catch (err) { toast(err.message); card.classList.remove("busy"); }
   }
   $("#albumSlots").onclick = onSlot;
-  $("#qrSlots").onclick = onSlot;
 
   $("#photoFile").onchange = async (e) => {
     const f = e.target.files[0];
