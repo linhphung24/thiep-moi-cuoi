@@ -452,6 +452,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .thumb { padding: 3px; background: var(--cream); box-shadow: 0 2px 6px rgba(80, 30, 20, .18); transition: .2s; }
 .thumb.on { outline: 1.5px solid var(--red); transform: translateY(-2px); }
 #albumMain { cursor: zoom-in; }
+/* Màn hình điện thoại thấp: thu chiều cao ảnh lớn để hàng ảnh nhỏ và nút vẫn nằm trong trang */
+#albumMain .ph.wide { max-height: max(180px, calc(100dvh - 410px)); }
 .btn-red {
   display: inline-block;
   background: var(--red);
