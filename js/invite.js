@@ -58,10 +58,13 @@ WeddingRemote.load().then(function () {
   const thumbsHtml = () => photos.slice(0, 4).map((p, i) => `<button class="thumb${i === 0 ? " on" : ""}" data-i="${i}">${photo(p, "", i)}</button>`).join("");
 
   function fam(label, f, cls) {
-    const names = [f.father, f.mother].filter((n) => n && String(n).trim()).map(esc).join("<br/>");
+    const [head, ...rest] = [f.father, f.mother].filter((n) => n && String(n).trim()).map(esc);
     return `<div class="fam ${cls}">
-        <p class="eyebrow ${cls || "left"}">${label}</p>
-        <p class="fam-names">${names}</p>
+        <div class="fam-head">
+          <p class="eyebrow">${label}</p>
+          <p class="fam-names">${head || ""}</p>
+        </div>
+        ${rest.length ? `<p class="fam-names fam-rest">${rest.join("<br/>")}</p>` : ""}
         <p class="fam-place">${esc(f.place)}</p>
       </div>`;
   }

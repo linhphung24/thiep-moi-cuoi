@@ -396,12 +396,18 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 /* ---------- Gia đình ---------- */
 .pg-family { display: flex; flex-direction: column; }
-.fam-row { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin: 26px 0 8px; }
-.fam-row .fam { min-width: 0; }
-.pg-family .fam.right { text-align: right; }
+.fam-row { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin: auto 0 8px; }
+.fam-row .fam { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.pg-family .fam.right { text-align: right; align-items: flex-end; }
+/* Nhãn "Nhà trai/Nhà gái" căn giữa theo dòng tên đầu tiên */
+.fam-head { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
+.fam-head .eyebrow { text-align: center; padding-left: .32em; }
 .fam-names { font-family: var(--serif); font-size: clamp(15px, 4.4vw, 20px); line-height: 1.4; margin: 10px 0 4px; }
+.fam-head .fam-names { margin-bottom: 0; }
+.fam-names.fam-rest { margin-top: 0; }
+.fam-head + .fam-place { margin-top: 4px; }
 .fam-place { font-style: italic; font-size: 16px; margin: 0; }
-.fam-village { margin-top: auto; padding-top: 24px; }
+.fam-village { margin-bottom: auto; padding-top: 24px; }
 .art-village { margin: 0 -26px; width: calc(100% + 52px); }
 
 /* ---------- Tabs ---------- */
