@@ -318,7 +318,6 @@
     { path: `events.${s}.party.venue`, label: "Nhà hàng / nơi tổ chức tiệc" },
     { path: `events.${s}.party.address`, label: "Địa chỉ" },
     { path: `events.${s}.party.map`, label: "Link Google Maps", type: "url" },
-    { path: `events.${s}.schedule`, label: "Lịch trình (mỗi dòng: giờ + nội dung, VD: 09:00 Đón khách)", type: "schedule" },
   ];
   const CONTENT = [
     { title: "Cô dâu & chú rể", fields: [

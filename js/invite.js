@@ -165,15 +165,6 @@ WeddingRemote.load().then(function () {
         </div>`,
     },
     {
-      title: "Lịch trình",
-      html: () => `<div class="pg">
-          <h2 class="title left rv">Lịch trình ngày vui</h2>
-          <div class="rv">${tabs((s) => `<ul class="schedule">${W.events[s].schedule
-            .map((i) => `<li><span>${esc(i.time)}</span><span>${esc(i.text)}</span></li>`).join("")}</ul>`)}</div>
-          <div class="hands-wrap">${Art.hands()}</div>
-        </div>`,
-    },
-    {
       title: "Album ảnh",
       html: () => `<div class="pg center">
           <h2 class="title rv">Album ảnh</h2>

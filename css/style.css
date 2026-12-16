@@ -446,11 +446,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .party-art .pr { right: 6%; }
 .party-art .art-table { position: relative; width: 76%; margin: 34px auto 0; }
 
-/* ---------- Lịch trình ---------- */
-.schedule { list-style: none; padding: 0; margin: 0; }
-.schedule li { display: flex; gap: 28px; padding: 14px 4px; border-bottom: 1px solid rgba(142, 27, 34, .25); font-size: 22px; }
-.schedule li span:first-child { font-family: var(--serif); min-width: 72px; }
-.hands-wrap { margin: 20px -26px 0; }
 
 /* ---------- Album ---------- */
 .thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 20px; }
