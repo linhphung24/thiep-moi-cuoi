@@ -57,6 +57,15 @@ WeddingRemote.load().then(function () {
   const photos = W.photos && W.photos.length ? W.photos : ["assets/photos/1.jpg"];
   const thumbsHtml = () => photos.slice(0, 4).map((p, i) => `<button class="thumb${i === 0 ? " on" : ""}" data-i="${i}">${photo(p, "", i)}</button>`).join("");
 
+  function fam(label, f, cls) {
+    const names = [f.father, f.mother].filter((n) => n && String(n).trim()).map(esc).join("<br/>");
+    return `<div class="fam ${cls}">
+        <p class="eyebrow ${cls || "left"}">${label}</p>
+        <p class="fam-names">${names}</p>
+        <p class="fam-place">${esc(f.place)}</p>
+      </div>`;
+  }
+
   /* ---------- Các trang ---------- */
   const PAGES = [
     {
@@ -84,7 +93,7 @@ WeddingRemote.load().then(function () {
           <div class="invite-scene rv">
             <div class="invite-roof">${Art.roof({ flip: true })}</div>
             ${Art.lantern("lantern-swing")}
-            <div class="invite-couple-art">${Art.couple()}</div>
+            <div class="invite-couple-art">${Art.walkCouple()}</div>
             <div class="steps"></div>
           </div>
         </div>`,
@@ -95,17 +104,11 @@ WeddingRemote.load().then(function () {
         const t = W.families.trai, g = W.families.gai;
         return `<div class="pg pg-family">
           <h2 class="title rv">Hai bên gia đình</h2>
-          <div class="fam rv">
-            <p class="eyebrow left">Nhà trai</p>
-            <p class="fam-names">${esc(t.father)}<br/>${esc(t.mother)}</p>
-            <p class="fam-place">${esc(t.place)}</p>
+          <div class="fam-row rv">
+            ${fam("Nhà trai", t, "")}
+            ${fam("Nhà gái", g, "right")}
           </div>
-          <div class="rv">${Art.village()}</div>
-          <div class="fam right rv">
-            <p class="eyebrow right">Nhà gái</p>
-            <p class="fam-names">${esc(g.father)}<br/>${esc(g.mother)}</p>
-            <p class="fam-place">${esc(g.place)}</p>
-          </div>
+          <div class="fam-village rv">${Art.village()}</div>
         </div>`;
       },
     },
@@ -126,7 +129,7 @@ WeddingRemote.load().then(function () {
                 </div>
               </div>
               <p class="lunar">${esc(c.lunar)}</p>
-              <div class="cer-art">${Art.couple()}</div>
+              <div class="cer-art">${Art.walkCouple()}</div>
               <p class="venue">${esc(c.place)}</p>
               <p class="addr">${esc(c.address)}</p>
               <a class="link" href="${esc(c.map)}" target="_blank" rel="noopener">Xem đường đi →</a>

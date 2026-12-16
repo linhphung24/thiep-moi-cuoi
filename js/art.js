@@ -126,7 +126,16 @@ window.Art = (function () {
       <div class="stage-window">${lattice()}</div>
       <svg viewBox="0 0 320 70" class="stage-stools" aria-hidden="true"><defs>${shadow(f)}</defs>
         <g filter="url(#${f})">${stool(18)}${stool(242)}</g></svg>
-      <div class="stage-couple walking"><div class="walker w-bride"><div class="bob">${bride()}</div></div><div class="walker w-groom"><div class="bob">${groom()}</div></div></div>
+      ${walkCouple("stage-couple")}
+    </div>`;
+  }
+
+  // Cô dâu chú rể đi từ hai phía lại gần, nắm tay, có trái tim bay lên (chạy khi trang hiện ra)
+  function walkCouple(cls = "") {
+    return `<div class="walk-couple walking ${cls}">
+      <div class="walker w-bride"><div class="bob">${bride()}</div></div>
+      <div class="walker w-groom"><div class="bob">${groom()}</div></div>
+      <svg viewBox="0 0 24 22" class="walk-heart" aria-hidden="true"><path d="M12,21 C4,15 0,11 0,6.5 C0,3 2.6,0.5 6,0.5 C8.5,0.5 10.6,2 12,4.2 C13.4,2 15.5,0.5 18,0.5 C21.4,0.5 24,3 24,6.5 C24,11 20,15 12,21 Z" fill="${R}"/></svg>
     </div>`;
   }
 
@@ -234,5 +243,5 @@ window.Art = (function () {
     </svg>`;
   }
 
-  return { roof, lattice, couple, bride, groom, stage, table, envelope, lantern, village, hands, divider, corner };
+  return { roof, lattice, couple, bride, groom, walkCouple, stage, table, envelope, lantern, village, hands, divider, corner };
 })();

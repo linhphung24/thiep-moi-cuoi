@@ -147,29 +147,46 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .stage-roof { position: absolute; left: -16px; top: 0; width: 80%; }
 .stage-window { position: absolute; left: 10%; top: 42%; width: 16%; }
 .stage-stools { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; }
-.stage-couple { position: absolute; left: 20%; bottom: 0; width: 60%; aspect-ratio: 200 / 220; }
-
-/* Cô dâu & chú rể đi từ hai phía lại gần nhau rồi nắm tay */
+/* Cô dâu & chú rể đi từ hai phía lại gần nhau, nắm tay, trái tim bay lên.
+   Dùng chung cho bìa (.cover.in) và các trang (.page.seen); trong tab ẩn/hiện thì chạy lại. */
+.walk-couple { position: relative; width: 100%; aspect-ratio: 200 / 220; }
+.stage-couple { position: absolute; left: 20%; bottom: 0; width: 60%; }
 .walker { position: absolute; inset: 0; }
 .walker .art { width: 100%; height: 100%; overflow: visible; }
 .w-bride { transform: translateX(-25%); }
 .w-groom { transform: translateX(24%); }
-.cover.in .walker { transform: none; transition: transform 3s cubic-bezier(.35, .1, .3, 1) .7s; }
-.cover.in .bob { animation: bob .5s ease-in-out .7s 6; }
-@keyframes bob { 50% { transform: translateY(-2.5%) rotate(.6deg); } }
 .walking .foot-a, .walking .foot-b { transform-box: fill-box; transform-origin: center; }
-.cover.in .foot-a { animation: stepA .5s ease-in-out .7s 6; }
-.cover.in .foot-b { animation: stepB .5s ease-in-out .7s 6; }
+.walking .veil { transform-box: fill-box; transform-origin: right top; }
+.walking .arm-reach { opacity: 0; }
+.walk-heart { position: absolute; left: 46%; top: 4%; width: 9%; opacity: 0; pointer-events: none; }
+:is(.cover.in, .page.seen) .w-bride { animation: walkInB 3s cubic-bezier(.35, .1, .3, 1) .7s both; }
+:is(.cover.in, .page.seen) .w-groom { animation: walkInG 3s cubic-bezier(.35, .1, .3, 1) .7s both; }
+@keyframes walkInB { from { transform: translateX(-25%); } to { transform: none; } }
+@keyframes walkInG { from { transform: translateX(24%); } to { transform: none; } }
+:is(.cover.in, .page.seen) .bob { animation: bob .5s ease-in-out .7s 6; }
+@keyframes bob { 50% { transform: translateY(-2.5%) rotate(.6deg); } }
+:is(.cover.in, .page.seen) .foot-a { animation: stepA .5s ease-in-out .7s 6; }
+:is(.cover.in, .page.seen) .foot-b { animation: stepB .5s ease-in-out .7s 6; }
 @keyframes stepA { 50% { transform: translate(5px, -2px); } }
 @keyframes stepB { 50% { transform: translate(-5px, 0); } }
-.walking .arm-reach { opacity: 0; }
-.cover.in .arm-reach { opacity: 1; transition: opacity .5s 3.5s; }
-.cover.in .arm-down { opacity: 0; transition: opacity .4s 3.5s; }
-.walking .veil { transform-box: fill-box; transform-origin: right top; }
-.cover.in .veil { animation: veil .5s ease-in-out .7s 6; }
+:is(.cover.in, .page.seen) .walking .arm-reach { animation: armShow .5s 3.5s both; }
+:is(.cover.in, .page.seen) .walking .arm-down { animation: armShow .4s 3.5s reverse both; }
+@keyframes armShow { from { opacity: 0; } to { opacity: 1; } }
+:is(.cover.in, .page.seen) .veil { animation: veil .5s ease-in-out .7s 6; }
 @keyframes veil { 50% { transform: skewX(-4deg); } }
-.cover.in .stage-couple { animation: sway 5s ease-in-out 4.2s infinite; transform-origin: bottom center; }
+:is(.cover.in, .page.seen) .walk-heart { animation: heartUp 3.2s ease-out 3.7s infinite; }
+@keyframes heartUp {
+  0% { opacity: 0; transform: translateY(40%) scale(.3); }
+  20% { opacity: 1; transform: translateY(0) scale(1.1); }
+  30% { transform: translateY(-10%) scale(1); }
+  100% { opacity: 0; transform: translateY(-160%) scale(.9); }
+}
+:is(.cover.in, .page.seen) .walk-couple { animation: sway 5s ease-in-out 4.2s infinite; transform-origin: bottom center; }
 @keyframes sway { 50% { transform: translateY(-2px) rotate(.4deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .walk-couple *, .walk-couple { animation: none !important; transform: none !important; }
+  .walking .arm-reach { opacity: 1; } .walking .arm-down { opacity: 0; }
+}
 
 /* ---------- Bìa đỏ bên ngoài (cửa 囍) ---------- */
 .gate {
@@ -378,10 +395,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 
 /* ---------- Gia đình ---------- */
-.pg-family .fam { margin: 18px 0 8px; }
+.pg-family { display: flex; flex-direction: column; }
+.fam-row { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin: 26px 0 8px; }
+.fam-row .fam { min-width: 0; }
 .pg-family .fam.right { text-align: right; }
-.fam-names { font-family: var(--serif); font-size: 24px; line-height: 1.4; margin: 8px 0 4px; }
-.fam-place { font-style: italic; font-size: 18px; margin: 0; }
+.fam-names { font-family: var(--serif); font-size: clamp(15px, 4.4vw, 20px); line-height: 1.4; margin: 10px 0 4px; }
+.fam-place { font-style: italic; font-size: 16px; margin: 0; }
+.fam-village { margin-top: auto; padding-top: 24px; }
 .art-village { margin: 0 -26px; width: calc(100% + 52px); }
 
 /* ---------- Tabs ---------- */
