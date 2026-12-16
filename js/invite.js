@@ -88,7 +88,7 @@ WeddingRemote.load().then(function () {
           <p class="eyebrow rv">Trân trọng kính mời</p>
           <h2 class="guest-name rv">${esc(guestName)}</h2>
           ${Art.divider()}
-          <p class="lead rv">Đến chung vui cùng gia đình<br/>trong ngày trọng đại của chúng mình</p>
+          <p class="lead rv">Đến chung vui cùng gia đình<br/>trong ngày trọng đại của chúng tôi</p>
           <p class="invite-couple rv">${esc(W.groom.fullName)} <em>&amp;</em> ${esc(W.bride.fullName)}</p>
           <div class="invite-scene rv">
             <div class="invite-roof">${Art.roof({ flip: true })}</div>
@@ -195,7 +195,7 @@ WeddingRemote.load().then(function () {
       title: "Xác nhận tham dự",
       html: () => `<div class="pg center">
           <h2 class="title rv">Xác nhận tham dự</h2>
-          <p class="subtitle rv">Bạn sẽ đến chung vui cùng chúng mình chứ?</p>
+          <p class="subtitle rv">Bạn sẽ đến chung vui cùng chúng tôi chứ?</p>
           <form class="card rv" id="rsvpForm">
             <input name="name" placeholder="Tên của bạn" required maxlength="60" value="${guest ? esc(guestName) : ""}" />
             <div class="radios">
@@ -218,7 +218,7 @@ WeddingRemote.load().then(function () {
       html: () => `<div class="pg center pg-thanks">
           <p class="hy big rv">囍</p>
           <h2 class="title rv">Cảm ơn</h2>
-          <p class="lead rv">Sự hiện diện của ${esc(guestName)}<br/>là niềm vinh hạnh cho gia đình chúng mình.</p>
+          <p class="lead rv">Sự hiện diện của ${esc(guestName)}<br/>là niềm vinh hạnh cho gia đình chúng tôi.</p>
           ${Art.divider()}
           <p class="std-names small rv"><span>${esc(first.name)}</span><em>&amp;</em><span>${esc(second.name)}</span></p>
           <div class="rv">${Art.hands()}</div>
@@ -439,10 +439,10 @@ WeddingRemote.load().then(function () {
     busy(rsvpForm, true);
     try {
       await send({ type: "rsvp", name: f.get("name"), attend: f.get("attend"), count: f.get("attend") === "yes" ? f.get("count") : 0, message: f.get("message") || "" });
-      toast(f.get("attend") === "yes" ? "Cảm ơn bạn! Hẹn gặp bạn trong ngày vui nhé." : "Cảm ơn bạn đã báo cho chúng mình!");
+      toast(f.get("attend") === "yes" ? "Cảm ơn bạn! Hẹn gặp bạn trong ngày vui nhé." : "Cảm ơn bạn đã báo cho chúng tôi!");
       localStorage.setItem("rsvp_done", f.get("attend"));
     } catch (err) {
-      toast("Gửi chưa được, bạn thử lại giúp mình nhé.");
+      toast("Gửi chưa được, bạn thử lại giúp chúng tôi nhé.");
     }
     busy(rsvpForm, false);
   });

@@ -10,7 +10,7 @@
     {
       base: "",
       key: "",
-      msg: `Thân gửi {ten},\nChúng mình là ${W.groom.name} & ${W.bride.name}. Chúng mình sắp về chung một nhà và rất mong {ten} đến chung vui cùng gia đình.\nThiệp mời của {ten} ở đây nhé: {link}`,
+      msg: `Thân gửi {ten},\nChúng tôi là ${W.groom.name} & ${W.bride.name}. Chúng tôi sắp về chung một nhà và rất mong {ten} đến chung vui cùng gia đình.\nThiệp mời của {ten} ở đây nhé: {link}`,
     },
     JSON.parse(localStorage.getItem(SKEY) || "{}")
   );
