@@ -33,6 +33,15 @@ Sau đó vào `http://localhost:8000/index.html` (thiệp) và `http://localhost
 
 Đây là trang tĩnh nên có thể đưa lên Netlify, Vercel, Cloudflare Pages hoặc GitHub Pages miễn phí, chỉ cần tải nguyên thư mục lên. Sau đó vào **admin.html → Cài đặt → Địa chỉ thiệp** và dán link thật, ví dụ `https://duclinh-phuongnhi.netlify.app/index.html`.
 
+### Đăng nhập trang quản trị (chỉ trên Vercel)
+
+`middleware.js` chặn `admin.html` và `js/admin.js` cho tới khi đăng nhập ở `login.html`. Cài đặt:
+
+1. Vercel → dự án → **Settings → Environment Variables**, thêm `ADMIN_PASSWORD` với một mật khẩu dài (từ 16 ký tự trở lên), chọn môi trường Production (và Preview nếu dùng).
+2. **Deployments → Redeploy** để biến môi trường có hiệu lực.
+
+Mỗi lần đăng nhập có hiệu lực 7 ngày. Đổi `ADMIN_PASSWORD` rồi redeploy thì mọi phiên cũ bị đăng xuất. Khi chạy thử ở máy (`python -m http.server`) thì không có bước đăng nhập.
+
 ## 4. Tạo link mời
 
 Ở `admin.html`, mỗi khách mời được gắn tên riêng vào link:
