@@ -5,15 +5,21 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   const KEY = "wedding_guests_v1", SKEY = "wedding_settings_v1", RKEY = "wedding_responses_v1";
+  const OLD_MSG = `Thân gửi {ten},\nChúng tôi là ${W.groom.name} & ${W.bride.name}. Chúng tôi sắp về chung một nhà và rất mong {ten} đến chung vui cùng gia đình.\nThiệp mời của {ten} ở đây nhé: {link}`;
+  const DEFAULT_MSG =
+    "Chào {ten},\n" +
+    "Sắp tới ngày {ngay}, {xung} tổ chức lễ thành hôn. {Xung} trân trọng kính mời {goi} đến dự bữa tiệc chung vui cùng gia đình {xung} tại {diadiem} vào lúc {gio}.\n" +
+    "Sự có mặt của {goi} là niềm vinh hạnh lớn đối với vợ chồng {xung}. {Xung} gửi trước thiệp online: {link}. Rất mong được gặp {goi} hôm đó ạ!";
   let guests = JSON.parse(localStorage.getItem(KEY) || "[]");
   let settings = Object.assign(
     {
       base: "",
       key: "",
-      msg: `Thân gửi {ten},\nChúng tôi là ${W.groom.name} & ${W.bride.name}. Chúng tôi sắp về chung một nhà và rất mong {ten} đến chung vui cùng gia đình.\nThiệp mời của {ten} ở đây nhé: {link}`,
+      msg: DEFAULT_MSG,
     },
     JSON.parse(localStorage.getItem(SKEY) || "{}")
   );
+  if (settings.msg === OLD_MSG) settings.msg = DEFAULT_MSG;
   let resp = JSON.parse(localStorage.getItem(RKEY) || '{"rsvps":[],"wishes":[]}');
 
   $("#hdrNames").innerHTML = `${esc(W.groom.name)} <span>&amp;</span> ${esc(W.bride.name)}`;
@@ -29,7 +35,22 @@
     return u.toString();
   }
   const linkOf = (g) => GuestLink.build(baseUrl(), g);
-  const messageOf = (g) => settings.msg.replaceAll("{ten}", g.display).replaceAll("{link}", linkOf(g));
+  // Cách xưng hô theo danh xưng của khách
+  const SELF_EM = ["Anh", "Chị", "Anh chị", "Thầy"];
+  const SELF_CHAU = ["Cô", "Chú", "Bác", "Dì", "Ông", "Bà", "Cô chú"];
+  function messageOf(g) {
+    const pre = g.prefix || "";
+    const ten = pre && g.display.startsWith(pre) ? pre.toLowerCase() + g.display.slice(pre.length) : g.display;
+    const goi = pre && pre !== "Em" ? pre.toLowerCase() : "bạn";
+    const xung = SELF_EM.includes(pre) ? "em" : SELF_CHAU.includes(pre) ? "cháu" : pre === "Gia đình" ? "chúng mình" : "mình";
+    const party = (W.events[g.side] || W.events.trai).party || {};
+    const [d, t] = String(party.datetime || "").split("T");
+    const ngay = d ? d.split("-").reverse().join("/") : "";
+    const gio = t ? t.replace(":", "h") : "";
+    const diadiem = [party.venue, party.address].filter(Boolean).join(", ");
+    const map = { ten, goi, xung, Xung: xung.charAt(0).toUpperCase() + xung.slice(1), ngay, gio, diadiem, link: linkOf(g) };
+    return settings.msg.replace(/\{(ten|goi|xung|Xung|ngay|gio|diadiem|link)\}/g, (_, k) => map[k]);
+  }
 
   function toast(msg) {
     const t = $("#toast");
