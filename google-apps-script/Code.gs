@@ -2,6 +2,7 @@
  * Nhận "Xác nhận tham dự" và "Lời chúc" từ thiệp cưới, lưu vào Google Sheet.
  * Lưu ảnh cưới do admin tải lên vào Google Drive (thư mục "Thiệp cưới – Ảnh").
  * Lưu nội dung thiệp sửa từ admin (tên, gia đình, ngày giờ, địa điểm...) trong Script Properties.
+ * Lưu danh sách khách mời (trang tính "KhachMoi") để mọi máy vào admin đều thấy cùng một danh sách.
  * Cách cài: xem README.md (mục "Nhận phản hồi bằng Google Sheet").
  *
  * Lần đầu dán bản có phần Ảnh: chọn hàm "setup" ở thanh trên cùng → bấm ▶ Chạy
@@ -18,6 +19,11 @@ const WISH_HEADERS = ["Thời gian", "Tên", "Lời chúc", "Tên trên thiệp"
 const PHOTO_SHEET = "Anh";
 const PHOTO_HEADERS = ["Vị trí", "URL", "File ID", "Cập nhật"];
 const PHOTO_FOLDER = "Thiệp cưới – Ảnh";
+// Danh sách khách: cột cuối (JSON) là dữ liệu thật, các cột trước chỉ để xem. Sửa khách ở trang admin; xoá cả dòng = xoá khách.
+const GUEST_SHEET = "KhachMoi";
+const GUEST_HEADERS = ["Tên hiển thị", "Bên", "Nhóm", "Ghi chú", "Đã gửi", "Dữ liệu (đừng sửa)"];
+const GUEST_TEXT = ["prefix", "name", "plus", "display", "group", "note"];
+const GUEST_MAX = 5000;
 // album:xxxx = ảnh album (theo thứ tự dòng, ảnh đầu là ảnh Save the date); qr-trai / qr-gai = mã QR mừng cưới
 const SLOT_RE = /^(album:[a-z0-9]{4,20}|qr-trai|qr-gai)$/;
 const MIME_OK = ["image/jpeg", "image/png", "image/webp"];
@@ -27,6 +33,7 @@ function setup() {
   getSheet_(RSVP_SHEET, RSVP_HEADERS);
   getSheet_(WISH_SHEET, WISH_HEADERS);
   getSheet_(PHOTO_SHEET, PHOTO_HEADERS);
+  getSheet_(GUEST_SHEET, GUEST_HEADERS);
   folder_();
 }
 
@@ -85,9 +92,66 @@ function readPhotos_() {
     .map((r) => ({ slot: String(r[0]), url: String(r[1]) }));
 }
 
+function readGuests_() {
+  const guests = [];
+  rows_(GUEST_SHEET, GUEST_HEADERS).forEach((r, i) => {
+    if (r.every((v) => v === "")) return;
+    try { guests.push(guest_(JSON.parse(r[5]))); } catch (err) {
+      // Báo lỗi thay vì bỏ qua, để khách ở dòng hỏng không bị xoá khỏi mọi máy
+      throw new Error("Dòng " + (i + 2) + " trong trang " + GUEST_SHEET + " bị hỏng cột Dữ liệu");
+    }
+  });
+  return guests;
+}
+function guest_(g) {
+  const id = String((g && g.id) || "");
+  if (!/^[\w-]{1,40}$/.test(id)) throw new Error("Mã khách không hợp lệ");
+  const out = { id: id };
+  GUEST_TEXT.forEach((k) => (out[k] = String(g[k] == null ? "" : g[k]).slice(0, 1000)));
+  out.side = g.side === "gai" ? "gai" : "trai";
+  out.sent = g.sent === true;
+  out.createdAt = Number(g.createdAt) || 0;
+  return out;
+}
+function writeGuests_(guests) {
+  const sh = getSheet_(GUEST_SHEET, GUEST_HEADERS), old = sh.getLastRow() - 1;
+  if (guests.length) {
+    const rows = guests.map((g) => [
+      clean_(g.display), g.side === "gai" ? "Nhà gái" : "Nhà trai", clean_(g.group), clean_(g.note), g.sent ? "x" : "", JSON.stringify(g),
+    ]);
+    // "@" = văn bản thuần, để số điện thoại trong ghi chú không mất số 0 đầu
+    sh.getRange(2, 1, rows.length, GUEST_HEADERS.length).setNumberFormat("@").setValues(rows);
+  }
+  if (old > guests.length) sh.getRange(guests.length + 2, 1, old - guests.length, GUEST_HEADERS.length).clearContent();
+}
+// Nhận phần thay đổi từ một máy (thêm / sửa từng ô / xoá), gộp vào danh sách chung rồi trả về danh sách mới nhất
+function syncGuests_(p) {
+  const list = (v) => (Array.isArray(v) ? v : []);
+  const add = list(p.add), patch = list(p.patch), del = list(p.del).map(String);
+  let guests = readGuests_();
+  if (add.length || patch.length || del.length) {
+    const at = {};
+    guests.forEach((g, i) => (at[g.id] = i));
+    add.map(guest_).forEach((g) => {
+      if (at[g.id] === undefined) at[g.id] = guests.length;
+      guests[at[g.id]] = g;
+    });
+    // Khách đã bị máy khác xoá thì bỏ qua phần sửa
+    patch.forEach((d) => {
+      const i = at[d && d.id];
+      if (i !== undefined) guests[i] = guest_(Object.assign({}, guests[i], d));
+    });
+    guests = guests.filter((g) => del.indexOf(g.id) < 0);
+    if (guests.length > GUEST_MAX) throw new Error("Danh sách quá " + GUEST_MAX + " khách");
+    writeGuests_(guests);
+  }
+  return json_({ ok: true, guests: guests });
+}
+
 function adminAction_(p) {
   if (ADMIN_KEY === "doi-ma-bi-mat-nay") return json_({ ok: false, error: "Hãy đổi ADMIN_KEY trong Apps Script trước" });
   if (p.key !== ADMIN_KEY) return json_({ ok: false, error: "Sai mã quản trị" });
+  if (p.type === "syncGuests") return syncGuests_(p);
   if (p.type === "saveConfig") {
     if (!p.config || typeof p.config !== "object" || Array.isArray(p.config)) return json_({ ok: false, error: "Nội dung không hợp lệ" });
     const raw = JSON.stringify(p.config);
@@ -148,7 +212,7 @@ function doPost(e) {
         new Date(), clean_(p.name, 60), p.attend === "yes" ? "Tham dự" : "Vắng", Number(p.count) || 0,
         clean_(p.message, 300), clean_(p.guestName, 80), clean_(p.guestId, 20), p.side === "gai" ? "Nhà gái" : "Nhà trai",
       ]);
-    } else if (/^(uploadPhoto|deletePhoto|orderPhotos|saveConfig|resetConfig)$/.test(p.type)) {
+    } else if (/^(uploadPhoto|deletePhoto|orderPhotos|saveConfig|resetConfig|syncGuests)$/.test(p.type)) {
       return adminAction_(p);
     } else {
       return json_({ ok: false, error: "type không hợp lệ" });

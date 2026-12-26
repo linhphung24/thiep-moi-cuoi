@@ -8,7 +8,7 @@
 | `js/remote.js` | Tải nội dung và ảnh đã sửa trên admin, ghi đè lên `config.js` |
 | `assets/photos/` | Ảnh cưới (`1.jpg` … `5.jpg`) |
 | `assets/music.mp3` | Nhạc nền (không bắt buộc) |
-| `google-apps-script/Code.gs` | Lưu xác nhận tham dự, lời chúc và ảnh tải lên từ trang admin (không bắt buộc) |
+| `google-apps-script/Code.gs` | Lưu danh sách khách mời, xác nhận tham dự, lời chúc và ảnh tải lên từ trang admin (không bắt buộc) |
 
 ## 1. Điền thông tin
 
@@ -52,7 +52,7 @@ Mỗi lần đăng nhập có hiệu lực 7 ngày. Đổi `ADMIN_PASSWORD` rồ
 
 Link có dạng `index.html?k=...`. Tên khách hiện ở bìa thiệp, ở trang Lời mời và trang Cảm ơn. Nếu muốn tự gõ link thì dạng `index.html?to=Anh%20Tuấn&side=gai` cũng dùng được.
 
-> Danh sách khách được lưu **trong trình duyệt** bạn đang dùng (localStorage). Thỉnh thoảng hãy bấm **Sao lưu (JSON)**. Muốn làm tiếp trên máy khác thì dùng **Khôi phục**. Nút **Xuất Excel (CSV)** cho ra một bảng có kèm link của từng khách.
+> Nếu chưa làm bước 5, danh sách khách chỉ lưu **trong trình duyệt** bạn đang dùng (localStorage). Muốn dùng chung trên nhiều máy thì xem mục *Dùng chung danh sách khách trên nhiều máy*. Thỉnh thoảng vẫn nên bấm **Sao lưu (JSON)**. Nút **Xuất Excel (CSV)** cho ra một bảng có kèm link của từng khách.
 
 ## 5. Nhận phản hồi bằng Google Sheet (không bắt buộc)
 
@@ -67,6 +67,19 @@ Nếu chưa làm bước này, khách vẫn bấm gửi xác nhận và lời ch
 5. Ở `admin.html → Cài đặt`, nhập mã `ADMIN_KEY`, sau đó bấm **↻ Tải phản hồi**. Cột *Phản hồi* sẽ hiện ai sẽ tham dự, đi mấy người và lời nhắn.
 
 Trong sheet `LoiChuc`, đánh `x` vào cột **Ẩn** để ẩn một lời chúc khỏi thiệp.
+
+### Dùng chung danh sách khách trên nhiều máy
+
+Sau khi làm xong bước 5, danh sách khách được lưu vào trang tính `KhachMoi` và tự đồng bộ:
+
+1. Trên máy đang có danh sách, mở `admin.html` và chờ dòng *Đã đồng bộ ... khách* hiện dưới bảng.
+2. Trên máy khác, mở `admin.html`, vào **Cài đặt** nhập `ADMIN_KEY` rồi bấm **Lưu**. Danh sách sẽ tự hiện ra.
+
+Thay đổi được gửi lên sau khoảng 1 giây. Máy khác nhận được khi mở lại trang, hoặc sau tối đa 1 phút nếu đang mở. Khi mất mạng, thay đổi vẫn được giữ trên máy và gửi lên sau. Nếu hai máy cùng sửa một ô của một khách, bản gửi sau được giữ. Xoá khách trên một máy sẽ xoá ở mọi máy.
+
+Hãy sửa khách trên trang admin, đừng sửa trong trang tính `KhachMoi`: dữ liệu thật nằm ở cột cuối, các cột còn lại chỉ để xem.
+
+Nếu bạn đã cài Apps Script từ trước: dán bản `Code.gs` mới (**nhớ điền lại `ADMIN_KEY` của bạn**), rồi **Triển khai → Quản lý triển khai → Sửa → Phiên bản mới**. Đừng tạo triển khai mới, vì như vậy URL sẽ đổi.
 
 ## 6. Tự sửa nội dung và ảnh trên trang admin
 
@@ -95,6 +108,6 @@ Mỗi lần sửa `Code.gs`, bạn phải vào **Triển khai → Quản lý tri
 
 ## Lưu ý
 
-- `admin.html` không có mật khẩu. Không ai biết đường dẫn thì không ai vào được, và danh sách khách chỉ nằm trong trình duyệt của bạn chứ không nằm trên mạng. Muốn chắc hơn thì đổi tên file, ví dụ `quan-ly-8f3k.html`.
+- `admin.html` chỉ có mật khẩu khi chạy trên Vercel và đã đặt `ADMIN_PASSWORD` (mục 3). Danh sách khách lưu trong trình duyệt và trong Google Sheet của bạn; ai có `ADMIN_KEY` đều đọc và sửa được danh sách này, nên đừng chia sẻ mã rộng rãi.
 - Link của khách chỉ mã hoá tên chứ không phải mật khẩu. Ai có link đều đọc được tên trong đó.
 - Hình minh hoạ đều là SVG vẽ bằng code (trong `js/art.js`), không dùng ảnh của mẫu tham khảo.

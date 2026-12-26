@@ -4,7 +4,7 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  const KEY = "wedding_guests_v1", SKEY = "wedding_settings_v1", RKEY = "wedding_responses_v1";
+  const KEY = "wedding_guests_v1", SKEY = "wedding_settings_v1", RKEY = "wedding_responses_v1", BKEY = "wedding_guests_base_v1";
   const OLD_MSG = `Thân gửi {ten},\nChúng tôi là ${W.groom.name} & ${W.bride.name}. Chúng tôi sắp về chung một nhà và rất mong {ten} đến chung vui cùng gia đình.\nThiệp mời của {ten} ở đây nhé: {link}`;
   const DEFAULT_MSG =
     "Chào {ten},\n" +
@@ -24,7 +24,17 @@
 
   $("#hdrNames").innerHTML = `${esc(W.groom.name)} <span>&amp;</span> ${esc(W.bride.name)}`;
 
-  const save = () => localStorage.setItem(KEY, JSON.stringify(guests));
+  // base = danh sách ở lần đồng bộ gần nhất; so với guests để biết máy này đã đổi gì. null = chưa đồng bộ lần nào.
+  let base = (() => {
+    const b = JSON.parse(localStorage.getItem(BKEY) || "null");
+    return b && b.endpoint === W.endpoint ? b.guests : null;
+  })();
+  // Luôn ghi cả hai cùng lúc: nếu lệch nhau, khách của tab khác sẽ bị hiểu nhầm là đã xoá
+  const persist = () => {
+    localStorage.setItem(KEY, JSON.stringify(guests));
+    localStorage.setItem(BKEY, JSON.stringify(base && { endpoint: W.endpoint, guests: base }));
+  };
+  const save = () => { persist(); scheduleSync(); };
   const newId = () => Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
 
   function baseUrl() {
@@ -111,9 +121,10 @@
       note: form.note.value.trim(),
     };
     if (!data.display) return;
-    if (form.gid.value) {
-      const g = guests.find((x) => x.id === form.gid.value);
-      Object.assign(g, data);
+    // Khách đang sửa có thể vừa bị xoá ở máy khác, khi đó thêm lại như khách mới
+    const editing = form.gid.value && guests.find((x) => x.id === form.gid.value);
+    if (editing) {
+      Object.assign(editing, data);
       toast("Đã cập nhật. Link của khách đã đổi theo tên mới.");
       save(); render(); resetForm();
     } else {
@@ -290,9 +301,102 @@
     settings.key = $("#setKey").value.trim();
     localStorage.setItem(SKEY, JSON.stringify(settings));
     toast("Đã lưu cài đặt");
+    syncGuests();
     renderContent();
     renderPhotos();
   });
+
+  /* ---------- Đồng bộ danh sách khách giữa các máy ---------- */
+  const TEXT_FIELDS = ["prefix", "name", "plus", "display", "group", "note"];
+  const FIELDS = [...TEXT_FIELDS, "side", "sent", "createdAt"];
+  function pick(g) {
+    const o = { id: String(g.id) };
+    TEXT_FIELDS.forEach((k) => (o[k] = String(g[k] ?? "")));
+    o.side = g.side === "gai" ? "gai" : "trai";
+    o.sent = !!g.sent;
+    o.createdAt = Number(g.createdAt) || 0;
+    return o;
+  }
+  // Những gì đã đổi từ danh sách `from` sang `to`. Chỉ gửi ô đã đổi, để hai máy sửa hai ô khác nhau không đè nhau.
+  function diffGuests(from, to) {
+    const old = new Map(from.map((g) => [g.id, g]));
+    const add = [], patch = [];
+    to.forEach((g) => {
+      const o = old.get(g.id);
+      if (!o) return add.push(g);
+      old.delete(g.id);
+      const changed = FIELDS.filter((k) => g[k] !== o[k]);
+      if (changed.length) patch.push(Object.fromEntries([["id", g.id], ...changed.map((k) => [k, g[k]])]));
+    });
+    return { add, patch, del: [...old.keys()] };
+  }
+  function applyDiff(list, d) {
+    const m = new Map(list.map((g) => [g.id, g]));
+    d.add.forEach((g) => m.set(g.id, g));
+    d.patch.forEach((x) => m.has(x.id) && m.set(x.id, { ...m.get(x.id), ...x }));
+    d.del.forEach((id) => m.delete(id));
+    return [...m.values()].sort((a, b) => b.createdAt - a.createdAt);
+  }
+  const hasDiff = (d) => d.add.length + d.patch.length + d.del.length > 0;
+  const syncState = (msg, err) => { const el = $("#syncState"); el.textContent = msg; el.classList.toggle("err", !!err); };
+
+  let syncing = false, syncAgain = false, syncTimer = 0;
+  function scheduleSync() {
+    if (!W.endpoint || !settings.key) return;
+    syncState("Có thay đổi, đang chờ đồng bộ...");
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncGuests, 1200);
+  }
+  async function syncGuests() {
+    if (!W.endpoint) return syncState("Danh sách chỉ lưu trên máy này (chưa có endpoint trong js/config.js).");
+    if (!settings.key) return syncState("Danh sách đang chỉ lưu trên máy này. Nhập Mã quản trị trong Cài đặt để dùng chung danh sách trên mọi máy.");
+    if (syncing) { syncAgain = true; return; }
+    clearTimeout(syncTimer);
+    syncing = true; syncAgain = false;
+    syncState("Đang đồng bộ danh sách...");
+    try {
+      // Lần đầu trên máy này: chỉ tải về, khách nào chưa có trên Sheet sẽ được đưa lên ở lượt sau
+      const before = base ? guests.map(pick) : [];
+      const changes = diffGuests(base || [], before);
+      const d = await postAdmin({ type: "syncGuests", ...changes });
+      const server = d.guests.map(pick);
+      let later; // phần máy này đổi trong lúc chờ máy chủ trả lời
+      if (base) later = diffGuests(before, guests.map(pick));
+      else {
+        const known = new Set(server.map((g) => g.id));
+        later = { add: guests.map(pick).filter((g) => !known.has(g.id)), patch: [], del: [] };
+      }
+      // Sheet bỗng trống (xoá nhầm trang tính, dán script sang Sheet khác...): hỏi trước khi xoá theo
+      const left = base ? applyDiff(base, changes).length : 0;
+      if (!server.length && left && confirm(`Danh sách khách trên Google Sheet đang trống, còn máy này có ${guests.length} khách.\n\nOK: đưa danh sách của máy này lên lại.\nHuỷ: xoá luôn danh sách trên máy này.`))
+        later = { add: guests.map(pick), patch: [], del: [] };
+
+      const shown = JSON.stringify(guests.map(pick));
+      const mine = new Map(guests.map((g) => [g.id, g]));
+      base = server;
+      // Giữ nguyên object cũ vì hộp thoại Gửi thiệp đang trỏ tới nó
+      guests = applyDiff(server, later).map((g) => Object.assign(mine.get(g.id) || {}, g));
+      persist();
+      if (JSON.stringify(guests.map(pick)) !== shown) render();
+      if (hasDiff(later)) syncAgain = true;
+      const t = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+      syncState(`Đã đồng bộ ${guests.length} khách lúc ${t}. Máy nào nhập Mã quản trị cũng thấy danh sách này.`);
+    } catch (e) {
+      const why = e.message === "type không hợp lệ"
+        ? "Apps Script đang chạy bản cũ, hãy dán Code.gs mới rồi triển khai Phiên bản mới (xem README)"
+        : e.message || "lỗi mạng";
+      syncAgain = false;
+      syncState(`Chưa đồng bộ được: ${why}. Danh sách vẫn được lưu trên máy này.`, true);
+    }
+    syncing = false;
+    if (syncAgain) syncGuests();
+  }
+  // Rời trang thì gửi ngay phần còn chờ; quay lại trang thì lấy bản mới nhất
+  document.addEventListener("visibilitychange", () => {
+    if (!settings.key) return;
+    if (!document.hidden || !base || hasDiff(diffGuests(base, guests.map(pick)))) syncGuests();
+  });
+  setInterval(() => { if (!document.hidden && settings.key) syncGuests(); }, 60000);
 
   /* ---------- Đồng bộ phản hồi ---------- */
   $("#btnSync").onclick = async () => {
@@ -300,6 +404,7 @@
     if (!settings.key) { toast("Nhập Mã quản trị trong Cài đặt trước nhé"); return $("#btnSettings").click(); }
     const b = $("#btnSync");
     b.disabled = true; b.textContent = "Đang tải...";
+    syncGuests();
     try {
       const url = W.endpoint + (W.endpoint.includes("?") ? "&" : "?") + "action=all&key=" + encodeURIComponent(settings.key);
       const d = await (await fetch(url)).json();
@@ -592,7 +697,8 @@
       const d = JSON.parse(await file.text());
       const list = Array.isArray(d) ? d : d.guests;
       if (!Array.isArray(list)) throw new Error();
-      if (guests.length && !confirm(`Thay danh sách hiện tại (${guests.length} khách) bằng ${list.length} khách trong file?`)) return;
+      const warn = base ? " Danh sách trên các máy khác cũng sẽ được thay." : "";
+      if (guests.length && !confirm(`Thay danh sách hiện tại (${guests.length} khách) bằng ${list.length} khách trong file?${warn}`)) return;
       guests = list;
       if (d.settings) { settings = { ...settings, ...d.settings, key: settings.key }; localStorage.setItem(SKEY, JSON.stringify(settings)); }
       save(); render();
@@ -605,4 +711,5 @@
 
   render();
   loadSite();
+  syncGuests();
 })();

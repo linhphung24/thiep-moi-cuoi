@@ -77,6 +77,8 @@ td.num { color: var(--muted); width: 32px; }
 .badge.yes { background: #e3f1e7; color: var(--green); }
 .badge.no { background: #f6e3e2; color: var(--red); }
 .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+.sync-state { margin: 10px 0 0; }
+.sync-state.err { color: var(--red); }
 .list-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 
 .wishes { margin: 0 28px 28px; }
