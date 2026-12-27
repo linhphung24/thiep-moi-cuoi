@@ -5,6 +5,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   const KEY = "wedding_guests_v1", SKEY = "wedding_settings_v1", RKEY = "wedding_responses_v1", BKEY = "wedding_guests_base_v1";
+  const API = "/api/admin"; // cơ sở dữ liệu trên Vercel, dùng cookie đăng nhập
   const OLD_MSG = `Thân gửi {ten},\nChúng tôi là ${W.groom.name} & ${W.bride.name}. Chúng tôi sắp về chung một nhà và rất mong {ten} đến chung vui cùng gia đình.\nThiệp mời của {ten} ở đây nhé: {link}`;
   const DEFAULT_MSG =
     "Chào {ten},\n" +
@@ -27,12 +28,12 @@
   // base = danh sách ở lần đồng bộ gần nhất; so với guests để biết máy này đã đổi gì. null = chưa đồng bộ lần nào.
   let base = (() => {
     const b = JSON.parse(localStorage.getItem(BKEY) || "null");
-    return b && b.endpoint === W.endpoint ? b.guests : null;
+    return b && b.endpoint === API ? b.guests : null;
   })();
   // Luôn ghi cả hai cùng lúc: nếu lệch nhau, khách của tab khác sẽ bị hiểu nhầm là đã xoá
   const persist = () => {
     localStorage.setItem(KEY, JSON.stringify(guests));
-    localStorage.setItem(BKEY, JSON.stringify(base && { endpoint: W.endpoint, guests: base }));
+    localStorage.setItem(BKEY, JSON.stringify(base && { endpoint: API, guests: base }));
   };
   const save = () => { persist(); scheduleSync(); };
   const newId = () => Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
@@ -197,7 +198,7 @@
             ? `<span class="badge yes" title="${esc(r.message || "")}">Tham dự · ${esc(r.count || 1)} người</span>`
             : `<span class="badge no" title="${esc(r.message || "")}">Vắng</span>`
           : `<span class="badge">—</span>`;
-        return `<tr data-id="${g.id}">
+        return `<tr data-id="${esc(g.id)}">
           <td class="num">${i + 1}</td>
           <td><b>${esc(g.display)}</b>${g.note ? `<small>${esc(g.note)}</small>` : ""}${r && r.message ? `<small class="msg">“${esc(r.message)}”</small>` : ""}</td>
           <td><span class="side ${g.side}">${g.side === "gai" ? "Nhà gái" : "Nhà trai"}</span></td>
@@ -238,7 +239,7 @@
     $("#wishesPanel").hidden = !has;
     if (!has) return;
     $("#wishList").innerHTML =
-      resp.wishes.slice().reverse().map((w) => `<div class="wish"><p>${esc(w.message)}</p><span>— ${esc(w.name)}</span></div>`).join("") +
+      resp.wishes.slice().reverse().map((w) => `<div class="wish${w.hidden ? " off" : ""}"><p>${esc(w.message)}</p><span>— ${esc(w.name)}</span>${w.id ? `<button class="btn ghost sm" data-hide="${esc(w.id)}">${w.hidden ? "Hiện lại" : "Ẩn"}</button>` : ""}</div>`).join("") +
       (unmatched.length
         ? `<h3>Phản hồi từ người không có trong danh sách</h3>` +
           unmatched.map((r) => `<div class="wish"><p>${r.attend === "yes" ? `Tham dự · ${esc(r.count)} người` : "Xin vắng"}${r.message ? ` — “${esc(r.message)}”` : ""}</p><span>— ${esc(r.name)}</span></div>`).join("")
@@ -301,7 +302,6 @@
     settings.key = $("#setKey").value.trim();
     localStorage.setItem(SKEY, JSON.stringify(settings));
     toast("Đã lưu cài đặt");
-    syncGuests();
     renderContent();
     renderPhotos();
   });
@@ -340,25 +340,31 @@
   const hasDiff = (d) => d.add.length + d.patch.length + d.del.length > 0;
   const syncState = (msg, err) => { const el = $("#syncState"); el.textContent = msg; el.classList.toggle("err", !!err); };
 
+  async function api(data) {
+    const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+    const d = await r.json().catch(() => ({ error: "no-api" })); // chạy thử ở máy bằng web server tĩnh thì không có API
+    if (!r.ok || d.error) throw new Error(d.error || "Lỗi máy chủ");
+    return d;
+  }
+  let dbState = ""; // "on" = đã kết nối, "off" = chưa có database, "" = chưa biết / đang lỗi mạng
   let syncing = false, syncAgain = false, syncTimer = 0;
   function scheduleSync() {
-    if (!W.endpoint || !settings.key) return;
+    if (dbState === "off") return;
     syncState("Có thay đổi, đang chờ đồng bộ...");
     clearTimeout(syncTimer);
     syncTimer = setTimeout(syncGuests, 1200);
   }
   async function syncGuests() {
-    if (!W.endpoint) return syncState("Danh sách chỉ lưu trên máy này (chưa có endpoint trong js/config.js).");
-    if (!settings.key) return syncState("Danh sách đang chỉ lưu trên máy này. Nhập Mã quản trị trong Cài đặt để dùng chung danh sách trên mọi máy.");
     if (syncing) { syncAgain = true; return; }
     clearTimeout(syncTimer);
     syncing = true; syncAgain = false;
     syncState("Đang đồng bộ danh sách...");
     try {
-      // Lần đầu trên máy này: chỉ tải về, khách nào chưa có trên Sheet sẽ được đưa lên ở lượt sau
+      // Lần đầu trên máy này: chỉ tải về, khách nào chưa có trong cơ sở dữ liệu sẽ được đưa lên ở lượt sau
       const before = base ? guests.map(pick) : [];
       const changes = diffGuests(base || [], before);
-      const d = await postAdmin({ type: "syncGuests", ...changes });
+      const d = await api({ action: "sync", ...changes });
+      dbState = "on";
       const server = d.guests.map(pick);
       let later; // phần máy này đổi trong lúc chờ máy chủ trả lời
       if (base) later = diffGuests(before, guests.map(pick));
@@ -366,52 +372,74 @@
         const known = new Set(server.map((g) => g.id));
         later = { add: guests.map(pick).filter((g) => !known.has(g.id)), patch: [], del: [] };
       }
-      // Sheet bỗng trống (xoá nhầm trang tính, dán script sang Sheet khác...): hỏi trước khi xoá theo
+      // Cơ sở dữ liệu bỗng trống (xoá nhầm bảng, nối sang database khác...): hỏi trước khi xoá theo
       const left = base ? applyDiff(base, changes).length : 0;
-      if (!server.length && left && confirm(`Danh sách khách trên Google Sheet đang trống, còn máy này có ${guests.length} khách.\n\nOK: đưa danh sách của máy này lên lại.\nHuỷ: xoá luôn danh sách trên máy này.`))
+      if (!server.length && left && confirm(`Danh sách khách trong cơ sở dữ liệu đang trống, còn máy này có ${guests.length} khách.\n\nOK: đưa danh sách của máy này lên lại.\nHuỷ: xoá luôn danh sách trên máy này.`))
         later = { add: guests.map(pick), patch: [], del: [] };
 
-      const shown = JSON.stringify(guests.map(pick));
+      const shown = JSON.stringify([guests.map(pick), resp]);
+      resp = { rsvps: d.rsvps, wishes: d.wishes };
+      localStorage.setItem(RKEY, JSON.stringify(resp));
       const mine = new Map(guests.map((g) => [g.id, g]));
       base = server;
       // Giữ nguyên object cũ vì hộp thoại Gửi thiệp đang trỏ tới nó
       guests = applyDiff(server, later).map((g) => Object.assign(mine.get(g.id) || {}, g));
       persist();
-      if (JSON.stringify(guests.map(pick)) !== shown) render();
+      if (JSON.stringify([guests.map(pick), resp]) !== shown) render();
       if (hasDiff(later)) syncAgain = true;
       const t = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-      syncState(`Đã đồng bộ ${guests.length} khách lúc ${t}. Máy nào nhập Mã quản trị cũng thấy danh sách này.`);
+      syncState(`Đã đồng bộ ${guests.length} khách lúc ${t}. Máy nào đăng nhập cũng thấy danh sách này.`);
     } catch (e) {
-      const why = e.message === "type không hợp lệ"
-        ? "Apps Script đang chạy bản cũ, hãy dán Code.gs mới rồi triển khai Phiên bản mới (xem README)"
-        : e.message || "lỗi mạng";
       syncAgain = false;
-      syncState(`Chưa đồng bộ được: ${why}. Danh sách vẫn được lưu trên máy này.`, true);
+      dbState = e.message === "no-db" || e.message === "no-api" ? "off" : "";
+      if (dbState === "off") syncState("Danh sách đang chỉ lưu trên máy này. Thêm cơ sở dữ liệu trên Vercel để dùng chung trên mọi máy (xem README, mục 5).");
+      else syncState(`Chưa đồng bộ được: ${e.message === "login" ? "phiên đăng nhập đã hết hạn, hãy tải lại trang để đăng nhập" : e.message || "lỗi mạng"}. Thay đổi vẫn được lưu trên máy này.`, true);
     }
     syncing = false;
     if (syncAgain) syncGuests();
   }
   // Rời trang thì gửi ngay phần còn chờ; quay lại trang thì lấy bản mới nhất
   document.addEventListener("visibilitychange", () => {
-    if (!settings.key) return;
+    if (dbState === "off") return;
     if (!document.hidden || !base || hasDiff(diffGuests(base, guests.map(pick)))) syncGuests();
   });
-  setInterval(() => { if (!document.hidden && settings.key) syncGuests(); }, 60000);
+  setInterval(() => { if (!document.hidden && dbState !== "off") syncGuests(); }, 60000);
 
   /* ---------- Đồng bộ phản hồi ---------- */
+  // Lấy phản hồi trong Google Sheet (cách lưu cũ, và là nơi dự phòng khi database lỗi) rồi chép vào cơ sở dữ liệu
+  async function pullSheet() {
+    const url = W.endpoint + (W.endpoint.includes("?") ? "&" : "?") + "action=all&key=" + encodeURIComponent(settings.key);
+    const d = await (await fetch(url)).json();
+    if (d.error) throw new Error(d.error);
+    if (dbState === "on") {
+      await api({ action: "import", rsvps: d.rsvps, wishes: d.wishes });
+      return syncGuests();
+    }
+    resp = { rsvps: d.rsvps || [], wishes: d.wishes || [] };
+    localStorage.setItem(RKEY, JSON.stringify(resp));
+    render();
+  }
+  $("#wishList").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-hide]");
+    if (!b) return;
+    b.disabled = true;
+    try {
+      const w = resp.wishes.find((x) => x.id === b.dataset.hide);
+      await api({ action: "hide", id: w.id, hidden: !w.hidden });
+      w.hidden = !w.hidden;
+      toast(w.hidden ? "Đã ẩn lời chúc khỏi thiệp" : "Lời chúc đã hiện lại trên thiệp");
+    } catch (err) {
+      toast("Chưa đổi được: " + (err.message || "lỗi mạng"));
+    }
+    renderWishes();
+  });
   $("#btnSync").onclick = async () => {
-    if (!W.endpoint) return toast("Chưa có endpoint trong js/config.js (xem README)");
-    if (!settings.key) { toast("Nhập Mã quản trị trong Cài đặt trước nhé"); return $("#btnSettings").click(); }
     const b = $("#btnSync");
     b.disabled = true; b.textContent = "Đang tải...";
-    syncGuests();
     try {
-      const url = W.endpoint + (W.endpoint.includes("?") ? "&" : "?") + "action=all&key=" + encodeURIComponent(settings.key);
-      const d = await (await fetch(url)).json();
-      if (d.error) throw new Error(d.error);
-      resp = { rsvps: d.rsvps || [], wishes: d.wishes || [] };
-      localStorage.setItem(RKEY, JSON.stringify(resp));
-      render();
+      await syncGuests();
+      if (W.endpoint && settings.key) await pullSheet();
+      else if (dbState !== "on") throw new Error("chưa kết nối được cơ sở dữ liệu");
       toast(`Đã tải ${resp.rsvps.length} phản hồi, ${resp.wishes.length} lời chúc`);
     } catch (e) {
       toast("Không tải được: " + (e.message || "lỗi mạng"));
@@ -711,5 +739,7 @@
 
   render();
   loadSite();
-  syncGuests();
+  syncGuests().then(() => {
+    if (dbState === "on" && W.endpoint && settings.key) return pullSheet();
+  }).catch(() => {}); // Sheet lỗi thì thôi, nút Tải phản hồi sẽ báo rõ
 })();

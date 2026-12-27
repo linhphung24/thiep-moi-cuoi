@@ -1,0 +1,8 @@
+{
+  "name": "thiep-moi-cuoi",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  }
+}

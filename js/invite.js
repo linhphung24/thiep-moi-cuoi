@@ -409,6 +409,11 @@ WeddingRemote.load().then(function () {
   }
   async function send(data) {
     const payload = { ...data, guestId: guest ? guest.id : "", guestName: guest ? guest.display : "", side, ts: new Date().toISOString() };
+    // Lưu vào cơ sở dữ liệu; nếu chưa có hoặc đang lỗi thì gửi vào Google Sheet
+    try {
+      const r = await fetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      if (r.ok && (await r.json()).ok) return true;
+    } catch (e) {}
     if (!W.endpoint) {
       console.info("Chưa cấu hình endpoint, dữ liệu:", payload);
       return true;
@@ -452,17 +457,19 @@ WeddingRemote.load().then(function () {
   const myWishes = JSON.parse(localStorage.getItem("my_wishes") || "[]");
   let wishes = myWishes.slice();
   renderWishes(wishes);
-  if (W.endpoint) {
-    fetch(W.endpoint + (W.endpoint.includes("?") ? "&" : "?") + "action=wishes")
-      .then((r) => r.json())
-      .then((d) => {
-        const remote = (d && d.wishes) || [];
-        const seen = new Set(remote.map((w) => w.name + "|" + w.message));
-        wishes = remote.concat(myWishes.filter((w) => !seen.has(w.name + "|" + w.message)));
-        renderWishes(wishes);
-      })
-      .catch(() => {});
-  }
+  // Database chưa có lời chúc nào (hoặc chưa bật) thì đọc từ Google Sheet
+  const sheetWishes = () =>
+    W.endpoint ? fetch(W.endpoint + (W.endpoint.includes("?") ? "&" : "?") + "action=wishes").then((r) => r.json()) : { wishes: [] };
+  fetch("/api/messages")
+    .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+    .then((d) => (d.total ? d : sheetWishes()), sheetWishes)
+    .then((d) => {
+      const remote = (d && d.wishes) || [];
+      const seen = new Set(remote.map((w) => w.name + "|" + w.message));
+      wishes = remote.concat(myWishes.filter((w) => !seen.has(w.name + "|" + w.message)));
+      renderWishes(wishes);
+    })
+    .catch(() => {});
   const wishForm = $("#wishForm");
   wishForm.addEventListener("submit", async (e) => {
     e.preventDefault();
