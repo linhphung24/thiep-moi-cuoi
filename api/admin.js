@@ -27,16 +27,16 @@ function fields(g) {
   const o = { id: String(g.id) };
   TEXT.forEach((k) => { if (g[k] != null) o[k] = text(g[k], 1000); });
   if (g.side != null) o.side = g.side === "gai" ? "gai" : "trai";
-  if (g.sent != null) o.sent = g.sent === true;
+  ["sent", "sat", "sun"].forEach((k) => { if (g[k] != null) o[k] = g[k] === true; });
   if (g.createdAt != null) o.createdAt = Math.trunc(Number(g.createdAt)) || 0;
   return o;
 }
 
 const ROWS = `jsonb_to_recordset($1::jsonb) as x(id text, prefix text, name text, plus text, display text,
-  "group" text, note text, side text, sent boolean, "createdAt" bigint)`;
+  "group" text, note text, side text, sent boolean, sat boolean, sun boolean, "createdAt" bigint)`;
 
 const snapshot = (sql) => [
-  sql.query(`select id, prefix, name, plus, display, side, guest_group as "group", note, sent, created_ms::float8 as "createdAt"
+  sql.query(`select id, prefix, name, plus, display, side, guest_group as "group", note, sent, sat, sun, created_ms::float8 as "createdAt"
     from guests order by created_ms desc, id`),
   sql.query(`select id::text, created_at as ts, name, case when attend then 'yes' else 'no' end as attend, people as count,
     message, guest_name as "guestName", guest_id as "guestId" from rsvps order by created_at, id`),
@@ -50,17 +50,19 @@ async function sync(p, sql) {
   const del = list(p.del).map(String);
   const steps = [];
   if (add.length) steps.push(sql.query(
-    `insert into guests (id, prefix, name, plus, display, guest_group, note, side, sent, created_ms)
+    `insert into guests (id, prefix, name, plus, display, guest_group, note, side, sent, sat, sun, created_ms)
      select distinct on (id) id, coalesce(prefix, ''), coalesce(name, ''), coalesce(plus, ''), coalesce(display, ''), coalesce("group", ''),
-       coalesce(note, ''), coalesce(side, 'trai'), coalesce(sent, false), coalesce("createdAt", 0) from ${ROWS}
+       coalesce(note, ''), coalesce(side, 'trai'), coalesce(sent, false), coalesce(sat, false), coalesce(sun, false), coalesce("createdAt", 0) from ${ROWS}
      on conflict (id) do update set prefix = excluded.prefix, name = excluded.name, plus = excluded.plus, display = excluded.display,
-       guest_group = excluded.guest_group, note = excluded.note, side = excluded.side, sent = excluded.sent, created_ms = excluded.created_ms`,
+       guest_group = excluded.guest_group, note = excluded.note, side = excluded.side, sent = excluded.sent,
+       sat = excluded.sat, sun = excluded.sun, created_ms = excluded.created_ms`,
     [JSON.stringify(add)]));
   // Khách đã bị máy khác xoá thì phần sửa tự bị bỏ qua
   if (patch.length) steps.push(sql.query(
     `update guests g set prefix = coalesce(x.prefix, g.prefix), name = coalesce(x.name, g.name), plus = coalesce(x.plus, g.plus),
        display = coalesce(x.display, g.display), guest_group = coalesce(x."group", g.guest_group), note = coalesce(x.note, g.note),
-       side = coalesce(x.side, g.side), sent = coalesce(x.sent, g.sent), created_ms = coalesce(x."createdAt", g.created_ms)
+       side = coalesce(x.side, g.side), sent = coalesce(x.sent, g.sent),
+       sat = coalesce(x.sat, g.sat), sun = coalesce(x.sun, g.sun), created_ms = coalesce(x."createdAt", g.created_ms)
      from ${ROWS} where g.id = x.id`,
     [JSON.stringify(patch)]));
   if (del.length) steps.push(sql.query(

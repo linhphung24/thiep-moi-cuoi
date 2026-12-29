@@ -25,10 +25,25 @@
 
   $("#hdrNames").innerHTML = `${esc(W.groom.name)} <span>&amp;</span> ${esc(W.bride.name)}`;
 
+  // Các ô của một khách được đồng bộ giữa các máy
+  const TEXT_FIELDS = ["prefix", "name", "plus", "display", "group", "note"];
+  const FIELDS = [...TEXT_FIELDS, "side", "sent", "sat", "sun", "createdAt"]; // sat / sun = sẽ đến thứ 7 / chủ nhật
+  function pick(g) {
+    const o = { id: String(g.id) };
+    TEXT_FIELDS.forEach((k) => (o[k] = String(g[k] ?? "")));
+    o.side = g.side === "gai" ? "gai" : "trai";
+    o.sent = !!g.sent;
+    o.sat = !!g.sat;
+    o.sun = !!g.sun;
+    o.createdAt = Number(g.createdAt) || 0;
+    return o;
+  }
+
   // base = danh sách ở lần đồng bộ gần nhất; so với guests để biết máy này đã đổi gì. null = chưa đồng bộ lần nào.
   let base = (() => {
     const b = JSON.parse(localStorage.getItem(BKEY) || "null");
-    return b && b.endpoint === API ? b.guests : null;
+    // pick: bản lưu từ trước khi có thêm ô mới phải được điền đủ ô, nếu không sẽ bị hiểu nhầm là máy này vừa sửa ô đó
+    return b && b.endpoint === API && b.guests ? b.guests.map(pick) : null;
   })();
   // Luôn ghi cả hai cùng lúc: nếu lệch nhau, khách của tab khác sẽ bị hiểu nhầm là đã xoá
   const persist = () => {
@@ -179,6 +194,7 @@
       if (st === "yes" && !(r && r.attend === "yes")) return false;
       if (st === "no" && !(r && r.attend === "no")) return false;
       if (st === "none" && r) return false;
+      if ((st === "sat" || st === "sun") && !g[st]) return false;
       return true;
     });
   }
@@ -204,6 +220,10 @@
           <td><span class="side ${g.side}">${g.side === "gai" ? "Nhà gái" : "Nhà trai"}</span></td>
           <td>${esc(g.group || "")}</td>
           <td><input type="checkbox" data-act="sent" ${g.sent ? "checked" : ""} aria-label="Đã gửi" /></td>
+          <td class="days">
+            <label title="Sẽ đến thứ 7"><input type="checkbox" data-act="sat" ${g.sat ? "checked" : ""} /> T7</label>
+            <label title="Sẽ đến chủ nhật"><input type="checkbox" data-act="sun" ${g.sun ? "checked" : ""} /> CN</label>
+          </td>
           <td>${badge}</td>
           <td class="acts">
             <button class="btn sm" data-act="share">Gửi</button>
@@ -254,6 +274,7 @@
     const g = guests.find((x) => x.id === b.closest("tr").dataset.id);
     const act = b.dataset.act;
     if (act === "sent") { g.sent = b.checked; save(); renderStats(); }
+    if (act === "sat" || act === "sun") { g[act] = b.checked; save(); }
     if (act === "share") openShare(g);
     if (act === "copy") copy(linkOf(g), "Đã sao chép link thiệp");
     if (act === "edit") editGuest(g);
@@ -307,16 +328,6 @@
   });
 
   /* ---------- Đồng bộ danh sách khách giữa các máy ---------- */
-  const TEXT_FIELDS = ["prefix", "name", "plus", "display", "group", "note"];
-  const FIELDS = [...TEXT_FIELDS, "side", "sent", "createdAt"];
-  function pick(g) {
-    const o = { id: String(g.id) };
-    TEXT_FIELDS.forEach((k) => (o[k] = String(g[k] ?? "")));
-    o.side = g.side === "gai" ? "gai" : "trai";
-    o.sent = !!g.sent;
-    o.createdAt = Number(g.createdAt) || 0;
-    return o;
-  }
   // Những gì đã đổi từ danh sách `from` sang `to`. Chỉ gửi ô đã đổi, để hai máy sửa hai ô khác nhau không đè nhau.
   function diffGuests(from, to) {
     const old = new Map(from.map((g) => [g.id, g]));
@@ -710,10 +721,10 @@
   $("#btnExport").onclick = () => download(`khach-moi-${stamp()}.json`, JSON.stringify({ guests, settings: { ...settings, key: "" } }, null, 2), "application/json");
   $("#btnExportCsv").onclick = () => {
     const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const rows = [["STT", "Tên hiển thị", "Bên", "Nhóm", "Ghi chú", "Đã gửi", "Phản hồi", "Số người", "Lời nhắn", "Link thiệp"]];
+    const rows = [["STT", "Tên hiển thị", "Bên", "Nhóm", "Ghi chú", "Đã gửi", "Đến thứ 7", "Đến chủ nhật", "Phản hồi", "Số người", "Lời nhắn", "Link thiệp"]];
     guests.forEach((g, i) => {
       const r = responseOf(g);
-      rows.push([i + 1, g.display, g.side === "gai" ? "Nhà gái" : "Nhà trai", g.group, g.note, g.sent ? "x" : "",
+      rows.push([i + 1, g.display, g.side === "gai" ? "Nhà gái" : "Nhà trai", g.group, g.note, g.sent ? "x" : "", g.sat ? "x" : "", g.sun ? "x" : "",
         r ? (r.attend === "yes" ? "Tham dự" : "Vắng") : "", r && r.attend === "yes" ? r.count : "", r ? r.message : "", linkOf(g)]);
     });
     download(`khach-moi-${stamp()}.csv`, "﻿" + rows.map((r) => r.map(q).join(",")).join("\r\n"), "text/csv;charset=utf-8");
